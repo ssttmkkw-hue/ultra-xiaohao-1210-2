@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>汐风岛物语</title>
-<meta name="claude:search" content="汐风岛物语是一个可以直接在浏览器里玩的 2.5D 俯视角日式 RPG 试玩版。玩家在海岛小村里走动，和村民对话、读路牌、开宝箱拿木剑、砍灌木丛、收集星贝，再去东边的原野和山丘。画面是明亮的低多边形玩具箱风格，支持键盘和手机触屏。A small top-down 2.5D action RPG demo with a village, dialogue, a chest, a sword and slimes.">
+<meta name="claude:search" content="汐风岛物语是一个可以直接在浏览器里玩的 2.5D 俯视角日式 RPG 试玩版。玩家在海岛上走动，和村民对话，进屋休息或买面包，开宝箱拿木剑、砍灌木丛、收集星贝，再穿过风铃林去探索潮音洞。画面是明亮的低多边形玩具箱风格，支持键盘和手机触屏。A small top-down 2.5D action RPG demo with a village, house interiors, a forest, a cave, dialogue and slimes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
 <style>
@@ -93,6 +93,19 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   animation: bob .7s ease-in-out infinite alternate;
 }
 #dnext.on { visibility: visible; }
+#choice {
+  position: fixed; left: 50%; bottom: 158px; transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px)); display: none; flex-direction: column; align-items: flex-end; gap: 8px;
+  pointer-events: none;
+}
+#choice.on { display: flex; }
+.opt {
+  pointer-events: auto; cursor: pointer; font: 600 17px var(--body); color: var(--ink); background: var(--paper);
+  border: 3px solid var(--ink); border-radius: 12px; padding: 8px 18px 8px 34px; min-width: 150px; text-align: left;
+  position: relative; box-shadow: 0 4px 0 rgba(15, 45, 56, .55);
+}
+.opt.sel { background: var(--gold); }
+.opt.sel::before { content: "▶"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--coral); }
 @keyframes bob { to { transform: translateY(5px); } }
 
 #joy, #abtn { display: none; }
@@ -113,7 +126,7 @@ body.touch #abtn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(1
 body.touch #prompt { bottom: 168px; left: auto; right: 22px; transform: none; }
 body.dlg #joy, body.dlg #abtn, body.title #joy, body.title #abtn, body.title #hud, body.title #tr { display: none; }
 
-#fade { position: fixed; inset: 0; background: #0b1f27; opacity: 0; pointer-events: none; transition: opacity .7s; }
+#fade { position: fixed; inset: 0; background: #0b1f27; opacity: 0; pointer-events: none; transition: opacity .3s; }
 #fade.on { opacity: 1; }
 
 #title {
@@ -158,6 +171,7 @@ body.title #title { display: flex; }
 <div id="area"></div>
 <div id="prompt" class="chip"><kbd id="pkey">空格</kbd><span id="ptext">对话</span></div>
 <div id="dialog"><div id="dname"></div><p id="dtext"></p><div id="dnext">▼</div></div>
+<div id="choice"></div>
 <div id="joy"><div id="joyknob"></div></div>
 <button id="abtn" type="button" aria-label="互动">A</button>
 <div id="fade"></div>
@@ -179,133 +193,110 @@ const $ = id => document.getElementById(id);
 if (!T) { $('err').hidden = false; return; }
 
 /* ───────────── 地图数据 ─────────────
-   地面：. 草地  , 花草地  p 土路  s 沙滩  w 水  b 木桥
-         # 高台草地  P 高台土路  W 高台水  B 高台木桥  ^ 石阶（北高南低）
-   物件：T 树  R 石头  u 灌木（可砍）  F 栅栏                              */
-const W = 32, H = 24, PH = 1.5;
+   世界地面：. 草地  , 花草地  p 土路  s 沙滩  w 水  b 木桥
+             # 高台草地  P 高台土路  W 高台水  B 高台木桥  ^ 石阶（北高南低）
+   物件：T 树  R 石头  u 灌木（可砍）  F 栅栏  M 蘑菇  S 树桩  c 水晶
+   洞穴地面：# 岩壁  . 地面  w 水潭  d 出口                              */
+const PH = 1.5;
 const GROUND = [
-  '#################WW#############',
-  '#################WW#############',
-  '##########PPPPPPPBBPPPPPPPPP####',
-  '#################WW####^########',
-  '#################WW####^########',
-  '######..........wwww...p....####',
-  '###.............wwww...p.....###',
-  '..,..............ww....p....,...',
-  '.................ww....p........',
-  '....p.....p......ww..,.p........',
-  '.,..p.....p..,...ww....p.....,..',
-  '....p.....p......ww....p........',
-  'pppppppppppppppppbbppppp........',
-  '........p...p....ww......,......',
-  '..,.....p...p....ww.............',
-  '........p...p..,.ww.....,.......',
-  '......ppp...p....ww..........,..',
-  '.,..........p....www............',
-  '............p.,..www.....,......',
-  'sssssssssssssssssswwwsssssssssss',
-  'ssssssssssssssssswwwwwssssssssss',
-  'sssswwsssssssssswwwwwwwsssssssss',
-  'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
-  'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
+  '#################WW#####################################',
+  '#################WW#####################################',
+  '##########PPPPPPPBBPPPPPPPPP############################',
+  '#################WW####^################################',
+  '#################WW####^################################',
+  '######..........wwww...p....########........p...........',
+  '###.............wwww...p.....######.........p...........',
+  '..,..............ww....p....,...............p......ww...',
+  '.................ww....p.........,..........p.....wwww..',
+  '....p.....p......ww..,.p....................pp....wwww..',
+  '.,..p.....p..,...ww....p.....,...............p.,...ww...',
+  '....p.....p......ww....p.....................p..........',
+  'pppppppppppppppppbbppppppppppppppppppppppppppppppp......',
+  '........p...p....ww......,...........p..........p.......',
+  '..,.....p...p....ww...............,..p..........ppp..,..',
+  '........p...p..,.ww.....,............p..................',
+  '......ppp...p....ww..........,.......pp.....,...........',
+  '.,..........p....www..................p.................',
+  '............p.,..www.....,............p.........,.......',
+  'sssssssssssssssssswwwssssssssssssssssssssssssssssssssssw',
+  'ssssssssssssssssswwwwwssssssssssssssssssssssssssssssssww',
+  'sssswwsssssssssswwwwwwwsssssssssssssssssssssssssssssswww',
+  'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
+  'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
 ];
 const OBJ = [
-  'TT.T..T.TT..T.T.....T.T..T..TT.T',
-  'T...T.......................T..T',
-  '................................',
-  'T..T...T.....T.......R...R...T.T',
-  '.T...T....T....R....T.....T.T..T',
-  '.......T.....T.......T........T.',
-  '.T............T...............T.',
-  'T..............T....T.....T....T',
-  'T...................T.......R...',
-  '.......u.....u......T...........',
-  'T.....u.............T..........T',
-  '...................RT...........',
-  '...................uu...........',
-  '....FFFF...........RT...........',
-  '.T............u.....T...........',
-  '..........T.........T......R....',
-  'T..u......u.........T...........',
-  '..T............T....T.........T.',
-  'T....T...T..........T..T....T...',
-  '...............R................',
-  '..R.........................R...',
-  '................................',
-  '................................',
-  '................................',
+  'TT.T..T.TT..T.T.....T.T..T..TT.TT.TT.T..T.TT..T.TT.T.T.T',
+  'T...T.......................T..T.T...T.T...T..T...T.T..T',
+  '................................T..T......T.....T....T..',
+  'T..T...T.....T.......R...R...T.T.T...T.T......T..T.T...T',
+  '.T...T....T....R....T.....T.T..TT..T..T..T.....T..T..T.T',
+  '.......T.....T.......T........T...T.TTTTTTTR.RTTTTTTTTTT',
+  '.T............T...............T..T.TTTTTTTT...TTTTTTTTTT',
+  'T..............T....T.....T....TTTTTTTTTTTT...TTTT.....T',
+  'T...................T.......R...TTTTTTTTTTTM..TTT......T',
+  '.......u.....u......T...........TTTTT.TTTTT....TT......T',
+  'T.....u.............T..........TTTTTT.TTTTTT...T.......T',
+  '...................RT...........TTTTTuTTTTTT...T.S.....T',
+  '...................uu...................................',
+  '....FFFF...........RT.............T.....M..S...........T',
+  '.T............u.....T...........u.....T......u.........T',
+  '..........T.........T......R.......M.......T.........M.T',
+  'T..u......u.........T............T......S......R.....T.T',
+  '..T............T....T.........T.....u......M..T.........',
+  'T....T...T..........T..T....T...T..T.....T.....T...T..T.',
+  '...............R.......................R............R...',
+  '..R.........................R..................R........',
+  '........................................................',
+  '........................................................',
+  '........................................................',
 ];
-GROUND.concat(OBJ).forEach((row, i) => { if (row.length !== W) console.error('地图第 ' + i + ' 行长度不对： ' + row.length); });
+const CAVE = [
+  '######################',
+  '######################',
+  '####.....#####......##',
+  '###......#####.......#',
+  '###..ww..####...##...#',
+  '###..ww...##....##...#',
+  '####......##.........#',
+  '#####..........##...##',
+  '######....###..#######',
+  '######...####..#######',
+  '#####....####...######',
+  '#####...#####....#####',
+  '######..######...#####',
+  '######...........#####',
+  '#########...##########',
+  '##########d###########',
+];
+const CAVE_OBJ = [
+  '......................',
+  '......................',
+  '....c.........c....R..',
+  '......................',
+  '...c..............R...',
+  '......................',
+  '....R.......c.........',
+  '......................',
+  '.........c............',
+  '......................',
+  '.....R................',
+  '................c.....',
+  '......................',
+  '......c.........R.....',
+  '......................',
+  '......................',
+];
+const HOUSES = [
+  { id: 'h1', c: 3, r: 7, roof: 0xe2553f, name: '村长的家', wall: 0xf3e3c3 },
+  { id: 'h2', c: 9, r: 7, roof: 0x3f86d6, name: '小铃的家', wall: 0xcfe6f3 },
+  { id: 'h3', c: 5, r: 14, roof: 0xf0a93a, name: '贝壳杂货铺', wall: 0xd5ecc8, shop: true },
+];
+[GROUND, OBJ, CAVE, CAVE_OBJ].forEach(rows => rows.forEach((row, i) => { if (row.length !== rows[0].length) console.error('地图第 ' + i + ' 行长度不对： ' + row.length); }));
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const rng = mulberry(20261210);
 const rnd = Math.random;
-
-/* ───────────── 高度与碰撞 ───────────── */
-const HIGH = '#PWB';
-const stair = {};
-for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (GROUND[r][c] === '^') {
-  let r0 = r, r1 = r;
-  while (r0 > 0 && GROUND[r0 - 1][c] === '^') r0--;
-  while (r1 < H - 1 && GROUND[r1 + 1][c] === '^') r1++;
-  stair[r * W + c] = { r0, len: r1 - r0 + 1 };
-}
-function heightAt(x, z) {
-  const c = Math.floor(x), r = Math.floor(z);
-  if (c < 0 || r < 0 || c >= W || r >= H) return 0;
-  const ch = GROUND[r][c];
-  if (ch === '^') { const s = stair[r * W + c]; return PH * (1 - clamp((z - s.r0) / s.len, 0, 1)); }
-  return HIGH.includes(ch) ? PH : 0;
-}
-const cells = Array.from({ length: W * H }, () => []);
-function addCol(col) {            // 圆 {x,z,r} 或 盒 {x0,z0,x1,z1}
-  col.on = true;
-  const circ = col.r !== undefined;
-  const x0 = circ ? col.x - col.r : col.x0, x1 = circ ? col.x + col.r : col.x1;
-  const z0 = circ ? col.z - col.r : col.z0, z1 = circ ? col.z + col.r : col.z1;
-  for (let r = Math.floor(z0); r <= Math.floor(z1 - 1e-6); r++)
-    for (let c = Math.floor(x0); c <= Math.floor(x1 - 1e-6); c++)
-      if (c >= 0 && r >= 0 && c < W && r < H) cells[r * W + c].push(col);
-  return col;
-}
-function resolve(o, rad) {
-  for (let it = 0; it < 2; it++) {
-    const c0 = Math.floor(o.x), r0 = Math.floor(o.z);
-    for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
-      if (c < 0 || r < 0 || c >= W || r >= H) continue;
-      for (const col of cells[r * W + c]) {
-        if (!col.on) continue;
-        if (col.r !== undefined) {
-          let dx = o.x - col.x, dz = o.z - col.z, d = Math.hypot(dx, dz);
-          const min = rad + col.r;
-          if (d < min) { if (d < 1e-5) { dx = 1; dz = 0; d = 1; } o.x = col.x + dx / d * min; o.z = col.z + dz / d * min; }
-        } else {
-          const px = clamp(o.x, col.x0, col.x1), pz = clamp(o.z, col.z0, col.z1);
-          const dx = o.x - px, dz = o.z - pz, d2 = dx * dx + dz * dz;
-          if (d2 >= rad * rad) continue;
-          if (d2 > 1e-8) { const d = Math.sqrt(d2); o.x = px + dx / d * rad; o.z = pz + dz / d * rad; }
-          else {
-            const l = o.x - col.x0, rr = col.x1 - o.x, t = o.z - col.z0, b = col.z1 - o.z, m = Math.min(l, rr, t, b);
-            if (m === l) o.x = col.x0 - rad; else if (m === rr) o.x = col.x1 + rad; else if (m === t) o.z = col.z0 - rad; else o.z = col.z1 + rad;
-          }
-        }
-      }
-    }
-  }
-  o.x = clamp(o.x, rad, W - rad); o.z = clamp(o.z, rad, H - rad);
-}
-function canStand(x, z, rad, y) {
-  return Math.abs(heightAt(x, z) - y) <= 0.5 && Math.abs(heightAt(x + rad, z) - y) <= 0.5 && Math.abs(heightAt(x - rad, z) - y) <= 0.5 &&
-         Math.abs(heightAt(x, z + rad) - y) <= 0.5 && Math.abs(heightAt(x, z - rad) - y) <= 0.5;
-}
-function moveBody(o, dx, dz, rad) {
-  const ox = o.x, oz = o.z, y0 = heightAt(ox, oz);
-  if (dx && canStand(o.x + dx, o.z, rad, y0)) o.x += dx;
-  if (dz && canStand(o.x, o.z + dz, rad, heightAt(o.x, o.z))) o.z += dz;
-  resolve(o, rad);
-  if (Math.abs(heightAt(o.x, o.z) - y0) > 0.6) { o.x = ox; o.z = oz; }
-}
 
 /* ───────────── 渲染器、场景、灯光 ───────────── */
 const canvas = $('game');
@@ -319,17 +310,97 @@ const scene = new T.Scene();
 scene.background = new T.Color(0x37a6d6);
 const camera = new T.PerspectiveCamera(26, 1, 0.5, 140);
 
-scene.add(new T.HemisphereLight(0xffffff, 0xa9c98a, 1.55));
+const hemi = new T.HemisphereLight(0xffffff, 0xa9c98a, 1.55);
+scene.add(hemi);
 const sun = new T.DirectionalLight(0xfff0d2, 2.3);
-sun.position.set(W / 2 - 10, 20, H / 2 + 8);
-sun.target.position.set(W / 2, 0, H / 2);
+const SUN_OFF = new T.Vector3(-10, 20, 8), SHADOW_R = 19;
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 19, bottom: -19, near: 1, far: 60 });
+Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 1, far: 60 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
+const sunZ = SUN_OFF.clone().normalize(), sunX = new T.Vector3(0, 1, 0).cross(sunZ).normalize(), sunY = sunZ.clone().cross(sunX);
 
+/* ───────────── 多地图 ───────────── */
+const maps = {};
+let cur = null;                    // 当前地图（搭建时指向正在搭建的那张）
+const HIGH = '#PWB';
+function makeMap(id, o) {
+  const m = Object.assign({ id, name: '', flat: false, zoom: 1, bg: 0x37a6d6, hemi: [0xffffff, 0xa9c98a, 1.55], sunI: 2.3, lantern: false,
+    acts: [], npcs: [], critters: [], slimes: [], bushes: [], chests: [], warps: [], tick: [], stair: {} }, o);
+  m.W = m.ground[0].length; m.H = m.ground.length;
+  m.cells = Array.from({ length: m.W * m.H }, () => []);
+  m.group = new T.Group(); m.group.visible = false; scene.add(m.group);
+  if (!m.flat) for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) if (m.ground[r][c] === '^') {
+    let r0 = r, r1 = r;
+    while (r0 > 0 && m.ground[r0 - 1][c] === '^') r0--;
+    while (r1 < m.H - 1 && m.ground[r1 + 1][c] === '^') r1++;
+    m.stair[r * m.W + c] = { r0, len: r1 - r0 + 1 };
+  }
+  maps[id] = m; cur = m; return m;
+}
+function heightAt(x, z) {
+  const m = cur, c = Math.floor(x), r = Math.floor(z);
+  if (m.flat || c < 0 || r < 0 || c >= m.W || r >= m.H) return 0;
+  const ch = m.ground[r][c];
+  if (ch === '^') { const s = m.stair[r * m.W + c]; return PH * (1 - clamp((z - s.r0) / s.len, 0, 1)); }
+  return HIGH.includes(ch) ? PH : 0;
+}
+function addCol(col) {            // 圆 {x,z,r} 或 盒 {x0,z0,x1,z1}
+  col.on = true;
+  const m = cur, circ = col.r !== undefined;
+  const x0 = circ ? col.x - col.r : col.x0, x1 = circ ? col.x + col.r : col.x1;
+  const z0 = circ ? col.z - col.r : col.z0, z1 = circ ? col.z + col.r : col.z1;
+  for (let r = Math.floor(z0); r <= Math.floor(z1 - 1e-6); r++)
+    for (let c = Math.floor(x0); c <= Math.floor(x1 - 1e-6); c++)
+      if (c >= 0 && r >= 0 && c < m.W && r < m.H) m.cells[r * m.W + c].push(col);
+  return col;
+}
+function resolve(o, rad) {
+  const m = cur;
+  for (let it = 0; it < 2; it++) {
+    const c0 = Math.floor(o.x), r0 = Math.floor(o.z);
+    for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
+      if (c < 0 || r < 0 || c >= m.W || r >= m.H) continue;
+      for (const col of m.cells[r * m.W + c]) {
+        if (!col.on) continue;
+        if (col.r !== undefined) {
+          let dx = o.x - col.x, dz = o.z - col.z, d = Math.hypot(dx, dz);
+          const min = rad + col.r;
+          if (d < min) { if (d < 1e-5) { dx = 1; dz = 0; d = 1; } o.x = col.x + dx / d * min; o.z = col.z + dz / d * min; }
+        } else {
+          const px = clamp(o.x, col.x0, col.x1), pz = clamp(o.z, col.z0, col.z1);
+          const dx = o.x - px, dz = o.z - pz, d2 = dx * dx + dz * dz;
+          if (d2 >= rad * rad) continue;
+          if (d2 > 1e-8) { const d = Math.sqrt(d2); o.x = px + dx / d * rad; o.z = pz + dz / d * rad; }
+          else {
+            const l = o.x - col.x0, rr = col.x1 - o.x, t = o.z - col.z0, b = col.z1 - o.z, mn = Math.min(l, rr, t, b);
+            if (mn === l) o.x = col.x0 - rad; else if (mn === rr) o.x = col.x1 + rad; else if (mn === t) o.z = col.z0 - rad; else o.z = col.z1 + rad;
+          }
+        }
+      }
+    }
+  }
+  o.x = clamp(o.x, rad, m.W - rad); o.z = clamp(o.z, rad, m.H - rad);
+}
+function canStand(x, z, rad, y) {
+  return Math.abs(heightAt(x, z) - y) <= 0.5 && Math.abs(heightAt(x + rad, z) - y) <= 0.5 && Math.abs(heightAt(x - rad, z) - y) <= 0.5 &&
+         Math.abs(heightAt(x, z + rad) - y) <= 0.5 && Math.abs(heightAt(x, z - rad) - y) <= 0.5;
+}
+function moveBody(o, dx, dz, rad) {
+  const ox = o.x, oz = o.z, y0 = heightAt(ox, oz);
+  if (dx && canStand(o.x + dx, o.z, rad, y0)) o.x += dx;
+  if (dz && canStand(o.x, o.z + dz, rad, heightAt(o.x, o.z))) o.z += dz;
+  resolve(o, rad);
+  if (Math.abs(heightAt(o.x, o.z) - y0) > 0.6) { o.x = ox; o.z = oz; }
+}
+
+/* ───────────── 搭建用的小工具 ───────────── */
 const lam = (color, o) => new T.MeshLambertMaterial(Object.assign({ color }, o));
+const white = () => lam(0xffffff);
+const Box = (w, h, d) => new T.BoxGeometry(w, h, d);
+const Cyl = (a, b, h, n) => new T.CylinderGeometry(a, b, h, n || 12);
+const Sph = (r, a, b) => new T.SphereGeometry(r, a || 12, b || 10);
 const dummy = new T.Object3D(), tmpC = new T.Color();
 function inst(geo, mat, items, cast = true, recv = true) {
   if (!items.length) return null;
@@ -341,232 +412,95 @@ function inst(geo, mat, items, cast = true, recv = true) {
     dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
     if (it.color !== undefined) m.setColorAt(i, tmpC.set(it.color));
   });
-  m.castShadow = cast; m.receiveShadow = recv; scene.add(m); return m;
+  m.castShadow = cast; m.receiveShadow = recv; cur.group.add(m); return m;
 }
 function mesh(geo, mat, x, y, z, parent) {
   const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
-  (parent || scene).add(m); return m;
+  (parent || cur.group).add(m); return m;
+}
+function grp(x, y, z) { const g = new T.Group(); g.position.set(x, y, z); cur.group.add(g); return g; }
+const box1 = Box(1, 1, 1);
+
+const starShape = new T.Shape();
+for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, rr = i % 2 ? 0.075 : 0.17; starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+const starGeo = new T.ExtrudeGeometry(starShape, { depth: 0.05, bevelEnabled: false }); starGeo.translate(0, 0, -0.025);
+const heartShape = new T.Shape();
+heartShape.moveTo(0, -0.15); heartShape.bezierCurveTo(-0.28, 0.02, -0.13, 0.22, 0, 0.08); heartShape.bezierCurveTo(0.13, 0.22, 0.28, 0.02, 0, -0.15);
+const heartGeo = new T.ExtrudeGeometry(heartShape, { depth: 0.07, bevelEnabled: false }); heartGeo.translate(0, 0, -0.035);
+const starMat = lam(0xffd24a, { emissive: 0x6b4a00 }), heartMat = lam(0xff4f6a, { emissive: 0x5a0a18 });
+
+// 水面波光：给当前地图的水格子加闪烁的小亮条
+function waterFx(tiles, count) {
+  if (!tiles.length) return;
+  const sm = new T.InstancedMesh(new T.PlaneGeometry(0.3, 0.06), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }), count);
+  sm.frustumCulled = false; cur.group.add(sm);
+  const reset = s => { const t = tiles[Math.floor(rnd() * tiles.length)]; s.x = t.x + rnd(); s.z = t.z + rnd(); s.y = t.y + 0.012; s.p = 0; s.d = 1.2 + rnd() * 1.8; };
+  const sparks = Array.from({ length: count }, () => { const s = {}; reset(s); s.p = rnd(); return s; });
+  cur.tick.push(dt => {
+    sparks.forEach((s, i) => {
+      s.p += dt / s.d; if (s.p >= 1) reset(s);
+      dummy.position.set(s.x, s.y, s.z); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.scale.set(Math.sin(s.p * Math.PI), 1, 1); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix);
+    });
+    sm.instanceMatrix.needsUpdate = true;
+  });
 }
 
-/* ───────────── 地面 ───────────── */
-const L = { grass: [], path: [], sand: [], bed: [], cliff: [], topG: [], topP: [], hiBed: [], hiWater: [], plank: [], rail: [], post: [], step: [], stem: [], petal: [], tuft: [] };
-const waterTiles = [], falls = [];
-for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-  const ch = GROUND[r][c], x = c + 0.5, z = r + 0.5, alt = (c + r) % 2;
-  const jitter = () => 0.96 + rng() * 0.08;
-  if (ch === '.' || ch === ',') {
-    L.grass.push({ x, z, y: -0.5, color: alt ? 0x8fd45f : 0x84ca55 });
-    if (ch === ',') for (let i = 0; i < 4; i++) {
-      const fx = c + 0.15 + rng() * 0.7, fz = r + 0.15 + rng() * 0.7;
-      L.stem.push({ x: fx, y: 0.07, z: fz });
-      L.petal.push({ x: fx, y: 0.16, z: fz, color: [0xffffff, 0xffd84d, 0xff8fb1, 0xffffff][i] });
-    } else if (rng() < 0.16) for (let i = 0; i < 3; i++)
-      L.tuft.push({ x: c + 0.25 + rng() * 0.5, y: 0.09, z: r + 0.25 + rng() * 0.5, ry: rng() * 3, s: 0.7 + rng() * 0.6 });
-  } else if (ch === 'p') L.path.push({ x, z, y: -0.5, color: alt ? 0xe9cc8d : 0xe2c382 });
-  else if (ch === 's') L.sand.push({ x, z, y: -0.5, color: alt ? 0xf6e6ac : 0xf1df9f });
-  else if (ch === 'w' || ch === 'b') {
-    L.bed.push({ x, z, y: -1.1, color: r >= 21 ? 0x2a8cc0 : 0x48a9d4 });
-    if (ch === 'w') { waterTiles.push({ x: c, z: r, y: -0.14 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 }); }
-  } else if (ch === '^') {
-    const s = stair[r * W + c], n = s.len * 4;
-    for (let j = 0; j < 4; j++) {
-      const k = (r - s.r0) * 4 + j, top = PH * (1 - (k + 0.5) / n) + 0.05;
-      L.step.push({ x, z: r + (j + 0.5) / 4, y: (top - 1) / 2, sy: top + 1, color: k % 2 ? 0xd8cfbb : 0xcbc1ab });
-    }
-  } else {                                     // 高台
-    const v = jitter();
-    if (ch === 'W' || ch === 'B') {
-      L.hiBed.push({ x, z, y: (PH - 0.6 - 1) / 2, color: 0x4a9fca });
-      L.hiWater.push({ x, z, y: PH - 0.14, rx: -Math.PI / 2 });
-      if (ch === 'W') {
-        waterTiles.push({ x: c, z: r, y: PH - 0.13 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
-        if (r + 1 < H && !HIGH.includes(GROUND[r + 1][c])) falls.push({ x, z: r + 1 });
+// 物件层：树、石头、灌木、栅栏、蘑菇、树桩、水晶
+const bushGeo = Sph(0.3), bushMatA = lam(0x3d9c4e), bushMatB = lam(0x57b85a);
+const crystalMats = [lam(0x8ff3ff, { emissive: 0x2aa7c4 }), lam(0xc9a8ff, { emissive: 0x6a45c9 })];
+function buildObjects() {
+  const m = cur, trunkI = [], leafA = [], leafB = [], rockI = [], fenceRail = [], fencePost = [], mStem = [], mCap = [], stumpI = [], stumpTop = [];
+  for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) {
+    const o = m.obj[r][c]; if (o === '.') continue;
+    const h = heightAt(c + 0.5, r + 0.5);
+    if (o === 'T') {
+      const x = c + 0.5 + (rng() - 0.5) * 0.16, z = r + 0.5 + (rng() - 0.5) * 0.16, s = 0.92 + rng() * 0.26;
+      trunkI.push({ x, y: h + 0.3 * s, z, s });
+      leafA.push({ x, y: h + 1.0 * s, z, s, sy: s * 0.92, color: rng() < 0.5 ? 0x3f9b4b : 0x389247 });
+      leafB.push({ x: x - 0.07, y: h + 1.42 * s, z: z + 0.05, s, color: 0x62c25c });
+      addCol({ x, z, r: 0.34 });
+    } else if (o === 'R') {
+      const s = 0.85 + rng() * 0.3;
+      rockI.push({ x: c + 0.5, y: h + 0.2 * s, z: r + 0.5, s, sy: s * 0.72, ry: rng() * 6, color: m.flat ? (rng() < 0.5 ? 0x6d748a : 0x626980) : (rng() < 0.5 ? 0xa3acb5 : 0x959fa9) });
+      addCol({ x: c + 0.5, z: r + 0.5, r: 0.4 });
+    } else if (o === 'u') {
+      const g = grp(c + 0.5, h, r + 0.5);
+      mesh(bushGeo, bushMatA, -0.14, 0.24, 0.05, g); mesh(bushGeo, bushMatA, 0.16, 0.22, -0.04, g);
+      mesh(bushGeo, bushMatB, 0.02, 0.4, 0, g).scale.setScalar(0.85);
+      const b = { key: m.id + ':' + c + ',' + r, x: c + 0.5, z: r + 0.5, g, alive: true, col: addCol({ x: c + 0.5, z: r + 0.5, r: 0.44 }) };
+      m.bushes.push(b);
+      m.acts.push({ o: b, label: '查看', on: () => b.alive && !state.sword, act: () => say([['', '灌木丛长得很密，过不去。\n要是有把剑就好了……']]) });
+    } else if (o === 'F') {
+      for (const y of [0.2, 0.4]) fenceRail.push({ x: c + 0.5, y: h + y, z: r + 0.5 });
+      fencePost.push({ x: c + 0.02, y: h + 0.27, z: r + 0.5 });
+      if (m.obj[r][c + 1] !== 'F') fencePost.push({ x: c + 0.98, y: h + 0.27, z: r + 0.5 });
+      addCol({ x0: c, z0: r + 0.38, x1: c + 1, z1: r + 0.62 });
+    } else if (o === 'M') {
+      for (let i = 0; i < 3; i++) {
+        const x = c + 0.25 + rng() * 0.5, z = r + 0.25 + rng() * 0.5, s = 0.7 + rng() * 0.7;
+        mStem.push({ x, y: h + 0.08 * s, z, s }); mCap.push({ x, y: h + 0.15 * s, z, s, color: i === 1 ? 0xf2b84b : 0xe8503a });
       }
-    } else {
-      L.cliff.push({ x, z, y: (PH - 0.25 - 1) / 2, color: tmpC.setRGB(0.76 * v, 0.56 * v, 0.36 * v).getHex() });
-      (ch === 'P' ? L.topP : L.topG).push({ x, z, y: PH - 0.125, color: ch === 'P' ? (alt ? 0xe9cc8d : 0xe2c382) : (alt ? 0xa6de6c : 0x9bd562) });
+    } else if (o === 'S') {
+      stumpI.push({ x: c + 0.5, y: h + 0.16, z: r + 0.5 }); stumpTop.push({ x: c + 0.5, y: h + 0.33, z: r + 0.5 });
+      addCol({ x: c + 0.5, z: r + 0.5, r: 0.33 });
+    } else if (o === 'c') {
+      const g = grp(c + 0.5, h, r + 0.5), mat = crystalMats[(c + r) % 2];
+      [[0, 0.34, 0, 0.22, 0], [-0.2, 0.2, 0.08, 0.14, 0.4], [0.2, 0.22, -0.06, 0.16, -0.35]].forEach(p => {
+        const k = mesh(new T.OctahedronGeometry(p[3]), mat, p[0], p[1], p[2], g); k.scale.y = 1.8; k.rotation.z = p[4];
+      });
+      addCol({ x: c + 0.5, z: r + 0.5, r: 0.32 });
     }
   }
-  if (ch === 'b' || ch === 'B') {
-    const y0 = ch === 'B' ? PH : 0;
-    for (let j = 0; j < 4; j++) L.plank.push({ x: c + 0.125 + j * 0.25, y: y0 - 0.03, z, color: j % 2 ? 0xb9834c : 0xa9743f });
-    for (const dz of [0.05, 0.95]) {
-      L.rail.push({ x, y: y0 + 0.36, z: r + dz });
-      L.post.push({ x, y: y0 + 0.2, z: r + dz });
-    }
-  }
-}
-const box1 = new T.BoxGeometry(1, 1, 1);
-const white = () => lam(0xffffff);
-inst(box1, white(), L.grass, false);
-inst(box1, white(), L.path, false);
-inst(box1, white(), L.sand, false);
-inst(box1, white(), L.bed, false);
-inst(new T.BoxGeometry(1, PH + 0.75, 1), white(), L.cliff);
-inst(new T.BoxGeometry(1, 0.25, 1), white(), L.topG);
-inst(new T.BoxGeometry(1, 0.25, 1), white(), L.topP);
-inst(new T.BoxGeometry(1, PH + 0.4, 1), white(), L.hiBed);
-inst(new T.BoxGeometry(1, 1, 0.25), white(), L.step);
-inst(new T.BoxGeometry(0.22, 0.1, 1.04), white(), L.plank);
-inst(new T.BoxGeometry(1.02, 0.07, 0.07), lam(0x8b5a2b), L.rail);
-inst(new T.BoxGeometry(0.1, 0.44, 0.1), lam(0x7a4d24), L.post);
-inst(new T.CylinderGeometry(0.012, 0.012, 0.14, 5), lam(0x4a9a3f), L.stem, false, false);
-inst(new T.SphereGeometry(0.06, 8, 6), white(), L.petal, false, false);
-inst(new T.ConeGeometry(0.05, 0.2, 5), lam(0x5db54a), L.tuft, false, false);
-
-const waterMat = new T.MeshLambertMaterial({ color: 0x55c8f2, transparent: true, opacity: 0.74 });
-const sea = new T.Mesh(new T.PlaneGeometry(240, 240), waterMat);
-sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -0.15, H / 2); sea.receiveShadow = true; scene.add(sea);
-inst(new T.PlaneGeometry(1, 1), waterMat, L.hiWater, false, true);
-
-// 瀑布
-let fallTex = null;
-if (falls.length) {
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
-  const g = cv.getContext('2d'); g.fillStyle = '#7fd6f5'; g.fillRect(0, 0, 64, 128);
-  for (let i = 0; i < 46; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.35 + rng() * 0.55) + ')'; g.fillRect(rng() * 64, rng() * 128, 2 + rng() * 4, 14 + rng() * 40); }
-  fallTex = new T.CanvasTexture(cv); fallTex.wrapS = fallTex.wrapT = T.RepeatWrapping; fallTex.colorSpace = T.SRGBColorSpace;
-  const fm = new T.MeshBasicMaterial({ map: fallTex });
-  for (const f of falls) {
-    const m = new T.Mesh(new T.PlaneGeometry(1, PH + 0.1), fm); m.position.set(f.x, PH / 2 - 0.15, f.z + 0.02); scene.add(m);
-  }
-}
-const foam = [];
-for (const f of falls) for (let i = 0; i < 3; i++) {
-  const m = new T.Mesh(new T.SphereGeometry(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
-  m.position.set(f.x - 0.3 + i * 0.3, -0.12, f.z + 0.2); m.scale.y = 0.35; scene.add(m); foam.push({ m, p: rng() * 6 });
-}
-// 水面波光
-const SPARK = 70;
-const sparkMesh = new T.InstancedMesh(new T.PlaneGeometry(0.3, 0.06), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }), SPARK);
-sparkMesh.frustumCulled = false; scene.add(sparkMesh);
-const sparks = Array.from({ length: SPARK }, () => ({ p: rnd(), d: 1, x: 0, y: 0, z: 0 }));
-function resetSpark(s) { const t = waterTiles[Math.floor(rnd() * waterTiles.length)]; s.x = t.x + rnd(); s.z = t.z + rnd(); s.y = t.y + 0.012; s.p = 0; s.d = 1.2 + rnd() * 1.8; }
-sparks.forEach(s => { resetSpark(s); s.p = rnd(); });
-
-/* ───────────── 物件：树、石头、灌木、栅栏 ───────────── */
-const trunkI = [], leafA = [], leafB = [], rockI = [], fenceRail = [], fencePost = [];
-const bushes = [];
-const bushGeo = new T.SphereGeometry(0.3, 12, 10), bushMatA = lam(0x3d9c4e), bushMatB = lam(0x57b85a);
-for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-  const o = OBJ[r][c]; if (o === '.') continue;
-  const h = heightAt(c + 0.5, r + 0.5);
-  if (o === 'T') {
-    const x = c + 0.5 + (rng() - 0.5) * 0.16, z = r + 0.5 + (rng() - 0.5) * 0.16, s = 0.92 + rng() * 0.26;
-    trunkI.push({ x, y: h + 0.3 * s, z, s });
-    leafA.push({ x, y: h + 1.0 * s, z, s, sy: s * 0.92, color: rng() < 0.5 ? 0x3f9b4b : 0x389247 });
-    leafB.push({ x: x - 0.07, y: h + 1.42 * s, z: z + 0.05, s, color: 0x62c25c });
-    addCol({ x, z, r: 0.34 });
-  } else if (o === 'R') {
-    const s = 0.85 + rng() * 0.3;
-    rockI.push({ x: c + 0.5, y: h + 0.2 * s, z: r + 0.5, s, sy: s * 0.72, ry: rng() * 6, color: rng() < 0.5 ? 0xa3acb5 : 0x959fa9 });
-    addCol({ x: c + 0.5, z: r + 0.5, r: 0.4 });
-  } else if (o === 'u') {
-    const g = new T.Group(); g.position.set(c + 0.5, h, r + 0.5);
-    mesh(bushGeo, bushMatA, -0.14, 0.24, 0.05, g); mesh(bushGeo, bushMatA, 0.16, 0.22, -0.04, g);
-    mesh(bushGeo, bushMatB, 0.02, 0.4, 0, g).scale.setScalar(0.85);
-    scene.add(g);
-    bushes.push({ x: c + 0.5, z: r + 0.5, g, alive: true, col: addCol({ x: c + 0.5, z: r + 0.5, r: 0.44 }) });
-  } else if (o === 'F') {
-    for (const y of [0.2, 0.4]) fenceRail.push({ x: c + 0.5, y: h + y, z: r + 0.5 });
-    fencePost.push({ x: c + 0.02, y: h + 0.27, z: r + 0.5 });
-    if (OBJ[r][c + 1] !== 'F') fencePost.push({ x: c + 0.98, y: h + 0.27, z: r + 0.5 });
-    addCol({ x0: c, z0: r + 0.38, x1: c + 1, z1: r + 0.62 });
-  }
-}
-inst(new T.CylinderGeometry(0.11, 0.16, 0.6, 8), lam(0x8a5a33), trunkI);
-inst(new T.SphereGeometry(0.56, 14, 10), white(), leafA);
-inst(new T.SphereGeometry(0.38, 12, 9), white(), leafB);
-inst(new T.DodecahedronGeometry(0.44), new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rockI);
-inst(new T.BoxGeometry(1, 0.06, 0.05), lam(0xd9b27a), fenceRail);
-inst(new T.BoxGeometry(0.1, 0.55, 0.1), lam(0xc59a62), fencePost);
-
-/* ───────────── 建筑与摆设 ───────────── */
-const acts = [];     // 可互动对象 {o:{x,z}, label, act, on?, reach?}
-const gableShape = new T.Shape(); gableShape.moveTo(-1.35, 0); gableShape.lineTo(1.35, 0); gableShape.lineTo(0, 0.84); gableShape.closePath();
-const gableGeo = new T.ExtrudeGeometry(gableShape, { depth: 1.6, bevelEnabled: false }); gableGeo.translate(0, 0, -0.8);
-const slabGeo = new T.BoxGeometry(1.98, 0.13, 2.12);
-function house(c, r, roof, lines) {
-  const g = new T.Group(); g.position.set(c + 1.5, 0, r + 1); scene.add(g);
-  mesh(new T.BoxGeometry(2.84, 0.2, 1.74), lam(0xb9b2a4), 0, 0.1, 0, g);
-  mesh(new T.BoxGeometry(2.7, 1.3, 1.6), lam(0xfbefd5), 0, 0.75, 0, g);
-  mesh(gableGeo, lam(0xfbefd5), 0, 1.4, 0, g);
-  const roofMat = lam(roof);
-  mesh(slabGeo, roofMat, -0.83, 1.93, 0, g).rotation.z = 0.557;
-  mesh(slabGeo, roofMat, 0.83, 1.93, 0, g).rotation.z = -0.557;
-  mesh(new T.BoxGeometry(0.2, 0.12, 2.18), lam(0xfbefd5), 0, 2.44, 0, g);
-  mesh(new T.BoxGeometry(0.28, 0.6, 0.28), lam(0xd8cfbb), 0.9, 2.1, -0.4, g);
-  const rw = mesh(new T.CylinderGeometry(0.17, 0.17, 0.06, 16), lam(0xaee8ff, { emissive: 0x2a5d73 }), 0, 1.72, 0.8, g); rw.rotation.x = Math.PI / 2;
-  mesh(new T.BoxGeometry(0.56, 0.84, 0.08), lam(0x7a4d24), 0, 0.6, 0.8, g);
-  mesh(new T.BoxGeometry(0.46, 0.74, 0.1), lam(0x9c6a3a), 0, 0.57, 0.81, g);
-  mesh(new T.SphereGeometry(0.035, 8, 6), lam(0xffd24a), 0.15, 0.56, 0.87, g);
-  for (const sx of [-0.88, 0.88]) {
-    mesh(new T.BoxGeometry(0.52, 0.5, 0.06), lam(0x7a4d24), sx, 0.9, 0.79, g);
-    mesh(new T.BoxGeometry(0.4, 0.38, 0.08), lam(0xaee8ff, { emissive: 0x2a5d73 }), sx, 0.9, 0.8, g);
-  }
-  addCol({ x0: c + 0.1, z0: r + 0.14, x1: c + 2.9, z1: r + 1.86 });
-  acts.push({ o: { x: c + 1.5, z: r + 1.95 }, label: '查看', reach: 0.95, act: () => say(lines) });
-}
-house(3, 7, 0xe2553f, [['', '村长的家。\n门上挂着一块木牌：「在外面晒太阳」。']]);
-house(9, 7, 0x3f86d6, [['', '小铃的家。\n屋里飘出炖鱼的香味。']]);
-house(5, 14, 0xf0a93a, [['', '门锁着。\n窗台上摆着一排洗干净的贝壳。']]);
-
-function signAt(x, z, text) {
-  const y = heightAt(x, z), g = new T.Group(); g.position.set(x, y, z); scene.add(g);
-  mesh(new T.BoxGeometry(0.08, 0.6, 0.08), lam(0x8a5a33), 0, 0.3, 0, g);
-  mesh(new T.BoxGeometry(0.66, 0.4, 0.07), lam(0xd9a866), 0, 0.62, 0.02, g);
-  for (const yy of [0.7, 0.6, 0.52]) mesh(new T.BoxGeometry(yy === 0.52 ? 0.26 : 0.44, 0.03, 0.02), lam(0x6b4423), yy === 0.52 ? -0.09 : 0, yy, 0.06, g);
-  addCol({ x, z, r: 0.2 });
-  acts.push({ o: { x, z }, label: '阅读', act: () => say([['', text]]) });
-}
-signAt(15.5, 11.45, '【汐风村】\n西：村子广场 东：木桥、东原野\n南：细浪滩');
-signAt(13.5, 19.5, '【细浪滩】\n涨潮的时候请不要靠近水边。');
-signAt(24.5, 5.6, '【风见丘】\n沿石阶向上。风大，请按住帽子。');
-
-// 水井
-{
-  const x = 7.5, z = 11.5, g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
-  mesh(new T.CylinderGeometry(0.42, 0.45, 0.42, 14), lam(0xb9b2a4), 0, 0.21, 0, g);
-  mesh(new T.CylinderGeometry(0.31, 0.31, 0.02, 14), lam(0x55c8f2), 0, 0.425, 0, g);
-  for (const sx of [-0.38, 0.38]) mesh(new T.BoxGeometry(0.07, 0.9, 0.07), lam(0x8a5a33), sx, 0.75, 0, g);
-  const roof = mesh(new T.ConeGeometry(0.62, 0.36, 4), lam(0xe2553f), 0, 1.36, 0, g); roof.rotation.y = Math.PI / 4;
-  addCol({ x, z, r: 0.46 });
-  acts.push({ o: { x, z }, label: '查看', act: () => {
-    if (!state.well) { state.well = true; say([['', '井水清澈见底。'], ['', '咦，井沿上放着一枚星贝！']], () => { addCoins(1); sfx.coin(); }); }
-    else say([['', '井水清澈见底，映着天上的云。']]);
-  } });
-}
-
-// 宝箱
-function chestAt(x, z, key, open) {
-  const y = heightAt(x, z), g = new T.Group(); g.position.set(x, y, z); scene.add(g);
-  mesh(new T.BoxGeometry(0.64, 0.34, 0.46), lam(0xa8642a), 0, 0.17, 0, g);
-  mesh(new T.BoxGeometry(0.12, 0.36, 0.48), lam(0xffd24a), 0, 0.17, 0, g);
-  const lid = new T.Group(); lid.position.set(0, 0.34, -0.23); g.add(lid);
-  mesh(new T.BoxGeometry(0.66, 0.18, 0.48), lam(0x8f531f), 0, 0.09, 0.23, lid);
-  mesh(new T.BoxGeometry(0.13, 0.2, 0.5), lam(0xffd24a), 0, 0.09, 0.23, lid);
-  addCol({ x0: x - 0.32, z0: z - 0.23, x1: x + 0.32, z1: z + 0.23 });
-  const ch = { lid, key, t: 0 };
-  acts.push({ o: { x, z }, label: '打开', on: () => !state[key], act: () => { state[key] = true; ch.t = 0.001; sfx.chest(); burst(x, y + 0.5, z, 0xffe28a, 10, 1.6, 3); setTimeout(open, 450); mode = 'wait'; } });
-  chests.push(ch); return ch;
-}
-const chests = [];
-
-// 风见石
-const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissive: 0x1b8fa8 }));
-{
-  const x = 26.5, z = 1.35, y = PH, g = new T.Group(); g.position.set(x, y, z); scene.add(g);
-  mesh(new T.BoxGeometry(1.1, 0.2, 0.7), lam(0x9aa3ab), 0, 0.1, 0, g);
-  mesh(new T.BoxGeometry(0.72, 1.3, 0.26), lam(0x8c97a6), 0, 0.85, 0, g);
-  for (let i = 0; i < 4; i++) mesh(new T.BoxGeometry(i % 2 ? 0.3 : 0.44, 0.05, 0.02), lam(0x8ff3ff, { emissive: 0x39c6de }), i % 2 ? -0.06 : 0, 1.25 - i * 0.2, 0.14, g);
-  crystal.position.set(0, 1.9, 0); crystal.scale.y = 1.5; crystal.castShadow = true; g.add(crystal);
-  addCol({ x0: x - 0.55, z0: z - 0.35, x1: x + 0.55, z1: z + 0.35 });
-  acts.push({ o: { x, z }, label: '查看', act: () => {
-    const first = !state.demo; state.demo = true;
-    if (first) { sfx.item(); burst(x, y + 1.9, z, 0x8ff3ff, 26, 2.6, 4); }
-    say(first ? [['', '石碑上刻着古老的文字……'], ['', '「当海风再次吹起，\n沉睡的岛屿便会醒来。」'], ['', '碑顶的晶石亮了起来！'], ['', '试玩到这里就结束了，感谢游玩！\n岛上可以继续随便逛逛。']]
-              : [['', '「当海风再次吹起，\n沉睡的岛屿便会醒来。」']]);
-  } });
+  inst(Cyl(0.11, 0.16, 0.6, 8), lam(0x8a5a33), trunkI);
+  inst(Sph(0.56, 14, 10), white(), leafA);
+  inst(Sph(0.38, 12, 9), white(), leafB);
+  inst(new T.DodecahedronGeometry(0.44), new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), rockI);
+  inst(Box(1, 0.06, 0.05), lam(0xd9b27a), fenceRail);
+  inst(Box(0.1, 0.55, 0.1), lam(0xc59a62), fencePost);
+  inst(Cyl(0.04, 0.055, 0.16, 6), lam(0xfff3dc), mStem, false, false);
+  inst(new T.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), white(), mCap, true, false);
+  inst(Cyl(0.3, 0.35, 0.32, 10), lam(0x9a6a3c), stumpI);
+  inst(Cyl(0.26, 0.26, 0.03, 10), lam(0xe0bb85), stumpTop, false);
 }
 
 /* ───────────── 角色 ───────────── */
@@ -576,19 +510,19 @@ function makeChibi(o) {
   const limb = (x, y, color, len, rad, tip) => {
     const p = new T.Group(); p.position.set(x, y, 0); body.add(p);
     mk(new T.CapsuleGeometry(rad, len, 3, 8), color, 0, -(len / 2 + rad * 0.6), 0, p);
-    if (tip !== undefined) mk(new T.SphereGeometry(rad * 1.05, 8, 6), tip, 0, -(len + rad * 1.3), 0, p);
+    if (tip !== undefined) mk(Sph(rad * 1.05, 8, 6), tip, 0, -(len + rad * 1.3), 0, p);
     return p;
   };
   const legL = limb(-0.09, 0.24, o.legs, 0.1, 0.07), legR = limb(0.09, 0.24, o.legs, 0.1, 0.07);
-  if (o.robe) mk(new T.CylinderGeometry(0.13, 0.27, 0.46, 14), o.top, 0, 0.37, 0);
+  if (o.robe) mk(Cyl(0.13, 0.27, 0.46, 14), o.top, 0, 0.37, 0);
   else mk(new T.CapsuleGeometry(0.18, 0.16, 4, 12), o.top, 0, 0.4, 0);
   const armL = limb(-0.235, 0.53, o.top, 0.12, 0.055, o.skin), armR = limb(0.235, 0.53, o.top, 0.12, 0.055, o.skin);
   armL.rotation.z = -0.16; armR.rotation.z = 0.16;
   const head = new T.Group(); head.position.y = 0.82; body.add(head);
-  mk(new T.SphereGeometry(0.25, 20, 16), o.skin, 0, 0, 0, head);
+  mk(Sph(0.25, 20, 16), o.skin, 0, 0, 0, head);
   for (const sx of [-0.088, 0.088]) {
-    mk(new T.SphereGeometry(0.034, 8, 8), 0x2b2320, sx, 0, 0.228, head).scale.y = 1.5;
-    mk(new T.SphereGeometry(0.04, 8, 6), 0xff9d8a, sx * 1.8, -0.075, 0.185, head).scale.z = 0.35;
+    mk(Sph(0.034, 8, 8), 0x2b2320, sx, 0, 0.228, head).scale.y = 1.5;
+    mk(Sph(0.04, 8, 6), 0xff9d8a, sx * 1.8, -0.075, 0.185, head).scale.z = 0.35;
   }
   if (o.hair !== undefined) { const cap = mk(new T.SphereGeometry(0.268, 20, 12, 0, Math.PI * 2, 0, 1.75), o.hair, 0, 0, 0, head); cap.rotation.x = -0.42; }
   return { g: root, body, legL, legR, armL, armR, head, mk, seed: rnd() * 6 };
@@ -599,24 +533,23 @@ function pose(ch, walk, phase, t) {
   ch.armL.rotation.x = -s * 0.8; ch.armR.rotation.x = s * 0.8;
   ch.body.position.y = Math.abs(Math.sin(phase)) * 0.05 * walk + Math.sin(t * 2.2 + ch.seed) * 0.008;
 }
-const turn = (cur, to, k) => { let d = (to - cur + Math.PI) % (Math.PI * 2); if (d < 0) d += Math.PI * 2; return cur + (d - Math.PI) * k; };
-
+const turn = (c0, to, k) => { let d = (to - c0 + Math.PI) % (Math.PI * 2); if (d < 0) d += Math.PI * 2; return c0 + (d - Math.PI) * k; };
 function makeSword() {
   const g = new T.Group();
-  const add = (w, h, d, color, y) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), lam(color)); m.position.y = y; m.castShadow = true; g.add(m); };
+  const add = (w, h, d, color, y) => { const m = new T.Mesh(Box(w, h, d), lam(color)); m.position.y = y; m.castShadow = true; g.add(m); };
   add(0.05, 0.14, 0.05, 0x6b4423, 0.02); add(0.22, 0.05, 0.07, 0x8b5a2b, 0.11); add(0.085, 0.5, 0.035, 0xe8c98f, 0.38);
   const tip = new T.Mesh(new T.ConeGeometry(0.06, 0.1, 4), lam(0xe8c98f)); tip.position.y = 0.68; tip.scale.z = 0.5; tip.rotation.y = Math.PI / 4; g.add(tip);
   return g;
 }
 
-// 玩家
+// 玩家（不属于任何一张地图）
 const START = { x: 4.5, z: 10.7 };
 const PR = 0.27, SWING = 0.26;
 const P = Object.assign(makeChibi({ skin: 0xffd9b3, hair: 0x6b3f22, top: 0x3f6fd9, legs: 0xf2ead8 }),
   { x: START.x, z: START.z, y: 0, face: 0, rot: 0, phase: 0, walk: 0, swing: 0, hit: false, inv: 0, kx: 0, kz: 0, hold: null });
 {
   const scarf = P.mk(new T.TorusGeometry(0.155, 0.055, 8, 16), 0xef4a3a, 0, 0.6, 0); scarf.rotation.x = Math.PI / 2;
-  const tail = P.mk(new T.BoxGeometry(0.09, 0.24, 0.04), 0xef4a3a, 0.1, 0.5, -0.2); tail.rotation.x = 0.35;
+  const tail = P.mk(Box(0.09, 0.24, 0.04), 0xef4a3a, 0.1, 0.5, -0.2); tail.rotation.x = 0.35;
   scene.add(P.g);
 }
 const swordPivot = new T.Group(); swordPivot.position.y = 0.46; swordPivot.visible = false; P.g.add(swordPivot);
@@ -624,134 +557,593 @@ const swordPivot = new T.Group(); swordPivot.position.y = 0.46; swordPivot.visib
 const arcMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
 const arc = new T.Mesh(new T.RingGeometry(0.5, 1.0, 20, 1, Math.PI * 1.08, Math.PI * 0.84), arcMat);
 arc.rotation.x = -Math.PI / 2; arc.position.y = 0.46; P.g.add(arc);
+const lantern = new T.PointLight(0xffd9a0, 7, 9, 1.6); lantern.position.set(0, 1.3, 0.2); lantern.visible = false; P.g.add(lantern);
 
-// 村民
-const npcs = [];
-function npc(name, x, z, look, lines, extra) {
+/* ───────────── 各种可放置的东西（都放进当前正在搭建的地图） ───────────── */
+function npc(name, x, z, look, talk, extra) {
   const n = Object.assign(makeChibi(look), { name, x, z, hx: x, hz: z, face: 0, rot: 0, phase: 0, walk: 0, rad: 0.27, wt: 1, tx: null, tz: 0, stuck: 0 }, extra);
-  n.g.position.set(x, heightAt(x, z), z); scene.add(n.g); npcs.push(n);
-  acts.push({ o: n, label: '对话', act: () => { n.face = Math.atan2(P.x - n.x, P.z - n.z); P.face = Math.atan2(n.x - P.x, n.z - P.z); sfx.talk(); say(lines().map(t => [name, t])); } });
+  n.rot = n.face; n.g.position.set(x, heightAt(x, z), z); cur.group.add(n.g); cur.npcs.push(n);
+  n.speak = () => { sfx.talk(); say(talk().map(t => typeof t === 'string' ? [name, t] : t)); };
+  cur.acts.push({ o: n, label: '对话', act: () => { n.face = Math.atan2(P.x - n.x, P.z - n.z); P.face = Math.atan2(n.x - P.x, n.z - P.z); n.speak(); } });
   return n;
 }
-const elder = npc('汐爷爷', 5.6, 11.3, { skin: 0xf2c9a0, hair: 0xf2f2ee, top: 0x7a5aa8, legs: 0x4b3a66, robe: true }, () =>
-  state.demo ? ['你见到风见石了？……呵呵，看来这座岛等的人就是你啊。', '往后的路还长着呢。今天先好好歇一歇吧。']
-  : state.sword ? ['这把木剑挺适合你嘛！', '走到灌木丛跟前挥一挥，就能把它砍掉。\n桥在村子东边，沿着大路一直走。']
-  : ['哟，你醒啦，小旅人。这里是汐风村，岛上唯一的村子。', '今早你被海浪冲上了岸。想去岛的东边看看？\n可惜桥头长满了灌木丛，过不去喽。', '对了，南边沙滩上也漂来一只箱子。\n里面说不定有用得上的东西，去瞧瞧吧。']);
-elder.mk(new T.SphereGeometry(0.14, 12, 10), 0xf2f2ee, 0, -0.15, 0.15, elder.head).scale.set(1.15, 1, 0.6);
-elder.mk(new T.CylinderGeometry(0.02, 0.02, 0.6, 6), 0x8a5a33, 0.3, 0.3, 0.1);
-const girl = npc('小铃', 12.5, 10.6, { skin: 0xffdcc0, hair: 0xf08a3c, top: 0xffd24a, legs: 0xfff6dc, robe: true }, () =>
-  state.sword ? ['哇，是木剑！砍灌木丛的时候，有时会掉出星贝哦。', '东边的原野上有黏糊糊的噗噗冻。\n被撞到会疼的，小心点！']
-  : ['我叫小铃！那只圆滚滚的团子鸡叫「年糕」。', '它最喜欢被人摸了，你也去摸摸看嘛。'], { wander: true });
-for (const sx of [-0.2, 0.2]) girl.mk(new T.SphereGeometry(0.11, 10, 8), 0xf08a3c, sx, 0.17, -0.06, girl.head);
-const fisher = npc('渔夫阿浪', 9.5, 20.7, { skin: 0xe9b98c, hair: 0x333a55, top: 0x2fa39a, legs: 0x5a4a3a }, () =>
-  state.chestA ? ['钓了一上午，一条都没上钩。', '……这事别告诉村长。']
-  : ['今天的海风真舒服啊……', '那只箱子？早上被浪冲上来的。\n我忙着钓鱼，你想要就拿去吧。']);
-fisher.mk(new T.ConeGeometry(0.38, 0.2, 16), 0xe8cf7a, 0, 0.24, 0, fisher.head);
-{ const rod = fisher.mk(new T.CylinderGeometry(0.012, 0.02, 1.5, 6), 0x6b4423, 0.26, 0.75, 0.55); rod.rotation.x = 0.95;
-  fisher.mk(new T.CylinderGeometry(0.004, 0.004, 1.0, 4), 0xffffff, 0.26, 0.7, 1.16); fisher.armR.rotation.x = -1.1; fisher.fixedArm = true; }
-
-// 团子鸡
-const critters = [];
 function critter(x, z) {
-  const g = new T.Group(); scene.add(g);
-  mesh(new T.SphereGeometry(0.2, 14, 12), lam(0xfffaf0), 0, 0.2, 0, g).scale.y = 0.9;
-  const beak = mesh(new T.ConeGeometry(0.045, 0.1, 6), lam(0xffa53a), 0, 0.22, 0.2, g); beak.rotation.x = Math.PI / 2;
-  mesh(new T.SphereGeometry(0.05, 8, 6), lam(0xef4a3a), 0, 0.39, 0.04, g);
-  for (const sx of [-0.07, 0.07]) mesh(new T.SphereGeometry(0.022, 6, 6), lam(0x2b2320), sx, 0.27, 0.165, g);
+  const g = grp(0, 0, 0);
+  mesh(Sph(0.2, 14, 12), lam(0xfffaf0), 0, 0.2, 0, g).scale.y = 0.9;
+  mesh(new T.ConeGeometry(0.045, 0.1, 6), lam(0xffa53a), 0, 0.22, 0.2, g).rotation.x = Math.PI / 2;
+  mesh(Sph(0.05, 8, 6), lam(0xef4a3a), 0, 0.39, 0.04, g);
+  for (const sx of [-0.07, 0.07]) mesh(Sph(0.022, 6, 6), lam(0x2b2320), sx, 0.27, 0.165, g);
   const cr = { g, x, z, hx: x, hz: z, face: rnd() * 6, rot: 0, t: rnd() * 2, hop: 0, dx: 0, dz: 0, rad: 0.2, big: 0 };
-  critters.push(cr);
-  acts.push({ o: cr, label: '摸摸', reach: 0.95, act: () => { cr.big = 0.5; cr.face = Math.atan2(P.x - cr.x, P.z - cr.z); sfx.pop(); burst(cr.x, 0.5, cr.z, 0xff8fb1, 5, 1, 2.4); say([['年糕', '咕咕！咕——!\n（它开心地蹦了起来。）']]); } });
+  cur.critters.push(cr);
+  cur.acts.push({ o: cr, label: '摸摸', reach: 0.95, act: () => { cr.big = 0.5; cr.face = Math.atan2(P.x - cr.x, P.z - cr.z); sfx.pop(); burst(cr.x, 0.5, cr.z, 0xff8fb1, 5, 1, 2.4); say([['年糕', '咕咕！咕——！\n（它开心地蹦了起来。）']]); } });
 }
-critter(8.5, 10.2); critter(14.4, 15.6);
-
-// 噗噗冻
-const slimes = [];
-const slimeGeo = new T.SphereGeometry(0.3, 16, 12);
+const slimeGeo = Sph(0.3, 16, 12);
 function slime(x, z, color) {
-  const g = new T.Group(); scene.add(g);
+  const g = grp(x, 0, z);
   const mat = new T.MeshLambertMaterial({ color, transparent: true, opacity: 0.88 });
   const b = new T.Mesh(slimeGeo, mat); b.position.y = 0.24; b.scale.y = 0.8; b.castShadow = true; g.add(b);
-  for (const sx of [-0.1, 0.1]) { const e = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), lam(0x17404d)); e.position.set(sx, 0.3, 0.24); e.scale.y = 1.4; g.add(e); }
-  slimes.push({ g, mat, x, z, hx: x, hz: z, hp: 2, alive: true, t: rnd() * 1.2, hop: 0, dx: 0, dz: 1, kx: 0, kz: 0, flash: 0, dead: 0, face: 0 });
+  for (const sx of [-0.1, 0.1]) { const e = new T.Mesh(Sph(0.04, 8, 6), lam(0x17404d)); e.position.set(sx, 0.3, 0.24); e.scale.y = 1.4; g.add(e); }
+  cur.slimes.push({ g, mat, x, z, hx: x, hz: z, hp: 2, alive: true, t: rnd() * 1.2, hop: 0, dx: 0, dz: 1, kx: 0, kz: 0, flash: 0, dead: 0, face: 0 });
 }
-slime(26.5, 10.5, 0x57d6b0); slime(28.5, 14.5, 0xff8fb1); slime(25.5, 16.5, 0x57d6b0);
+function signAt(x, z, text) {
+  const g = grp(x, heightAt(x, z), z);
+  mesh(Box(0.08, 0.6, 0.08), lam(0x8a5a33), 0, 0.3, 0, g);
+  mesh(Box(0.66, 0.4, 0.07), lam(0xd9a866), 0, 0.62, 0.02, g);
+  for (const yy of [0.7, 0.6, 0.52]) mesh(Box(yy === 0.52 ? 0.26 : 0.44, 0.03, 0.02), lam(0x6b4423), yy === 0.52 ? -0.09 : 0, yy, 0.06, g);
+  addCol({ x, z, r: 0.2 });
+  cur.acts.push({ o: { x, z }, label: '阅读', act: () => say([['', text]]) });
+}
+function chestAt(x, z, key, open) {
+  const y = heightAt(x, z), g = grp(x, y, z);
+  mesh(Box(0.64, 0.34, 0.46), lam(0xa8642a), 0, 0.17, 0, g);
+  mesh(Box(0.12, 0.36, 0.48), lam(0xffd24a), 0, 0.17, 0, g);
+  const lid = new T.Group(); lid.position.set(0, 0.34, -0.23); g.add(lid);
+  mesh(Box(0.66, 0.18, 0.48), lam(0x8f531f), 0, 0.09, 0.23, lid);
+  mesh(Box(0.13, 0.2, 0.5), lam(0xffd24a), 0, 0.09, 0.23, lid);
+  addCol({ x0: x - 0.32, z0: z - 0.23, x1: x + 0.32, z1: z + 0.23 });
+  const ch = { lid, key, t: 0 };
+  cur.acts.push({ o: { x, z }, label: '打开', on: () => !state[key], act: () => { state[key] = true; ch.t = 0.001; sfx.chest(); burst(x, y + 0.5, z, 0xffe28a, 10, 1.6, 3); setTimeout(open, 450); mode = 'wait'; } });
+  cur.chests.push(ch);
+}
+const look = (x, z, label, text, reach) => cur.acts.push({ o: { x, z }, label: label || '查看', reach, act: typeof text === 'function' ? text : () => say([['', text]]) });
 
-/* ───────────── 掉落物与粒子 ───────────── */
-const starShape = new T.Shape();
-for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, rr = i % 2 ? 0.075 : 0.17; starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
-const starGeo = new T.ExtrudeGeometry(starShape, { depth: 0.05, bevelEnabled: false }); starGeo.translate(0, 0, -0.025);
-const heartShape = new T.Shape();
-heartShape.moveTo(0, -0.15); heartShape.bezierCurveTo(-0.28, 0.02, -0.13, 0.22, 0, 0.08); heartShape.bezierCurveTo(0.13, 0.22, 0.28, 0.02, 0, -0.15);
-const heartGeo = new T.ExtrudeGeometry(heartShape, { depth: 0.07, bevelEnabled: false }); heartGeo.translate(0, 0, -0.035);
-const starMat = lam(0xffd24a, { emissive: 0x6b4a00 }), heartMat = lam(0xff4f6a, { emissive: 0x5a0a18 });
+// 房子（外观）
+const gableShape = new T.Shape(); gableShape.moveTo(-1.35, 0); gableShape.lineTo(1.35, 0); gableShape.lineTo(0, 0.84); gableShape.closePath();
+const gableGeo = new T.ExtrudeGeometry(gableShape, { depth: 1.6, bevelEnabled: false }); gableGeo.translate(0, 0, -0.8);
+const slabGeo = Box(1.98, 0.13, 2.12);
+function house(h) {
+  const c = h.c, r = h.r, g = grp(c + 1.5, 0, r + 1);
+  mesh(Box(2.84, 0.2, 1.74), lam(0xb9b2a4), 0, 0.1, 0, g);
+  mesh(Box(2.7, 1.3, 1.6), lam(0xfbefd5), 0, 0.75, 0, g);
+  mesh(gableGeo, lam(0xfbefd5), 0, 1.4, 0, g);
+  const roofMat = lam(h.roof);
+  mesh(slabGeo, roofMat, -0.83, 1.93, 0, g).rotation.z = 0.557;
+  mesh(slabGeo, roofMat, 0.83, 1.93, 0, g).rotation.z = -0.557;
+  mesh(Box(0.2, 0.12, 2.18), lam(0xfbefd5), 0, 2.44, 0, g);
+  mesh(Box(0.28, 0.6, 0.28), lam(0xd8cfbb), 0.9, 2.1, -0.4, g);
+  if (h.shop) { const st = mesh(starGeo, starMat, 0, 1.74, 0.84, g); st.scale.setScalar(1.6); }
+  else mesh(Cyl(0.17, 0.17, 0.06, 16), lam(0xaee8ff, { emissive: 0x2a5d73 }), 0, 1.72, 0.8, g).rotation.x = Math.PI / 2;
+  mesh(Box(0.56, 0.84, 0.08), lam(0x7a4d24), 0, 0.6, 0.8, g);
+  mesh(Box(0.46, 0.74, 0.1), lam(0x9c6a3a), 0, 0.57, 0.81, g);
+  mesh(Sph(0.035, 8, 6), lam(0xffd24a), 0.15, 0.56, 0.87, g);
+  for (const sx of [-0.88, 0.88]) {
+    mesh(Box(0.52, 0.5, 0.06), lam(0x7a4d24), sx, 0.9, 0.79, g);
+    mesh(Box(0.4, 0.38, 0.08), lam(0xaee8ff, { emissive: 0x2a5d73 }), sx, 0.9, 0.8, g);
+  }
+  addCol({ x0: c + 0.1, z0: r + 0.14, x1: c + 2.9, z1: r + 1.86 });
+  const enter = () => go(h.id, 4.5, 5.45, Math.PI);
+  cur.acts.push({ o: { x: c + 1.5, z: r + 1.95 }, label: '进屋', reach: 0.95, act: enter });
+  cur.warps.push({ test: (x, z, mx, mz) => Math.abs(x - c - 1.5) < 0.36 && z < r + 2.24 && z > r + 1.8 && mz < -0.3, go: enter });
+}
+
+// 室内房间：9×7 格，南墙正中是门
+function room(h) {
+  const w = 9, hh = 7, dc = 4, ground = [];
+  for (let r = 0; r < hh; r++) ground.push('#' + (r === 0 || r === hh - 1 ? '#'.repeat(w - 2) : 'f'.repeat(w - 2)) + '#');
+  const m = makeMap(h.id, { name: h.name, ground, flat: true, zoom: 0.78, bg: 0x1a1410, hemi: [0xfff1dc, 0x9a7a5a, 1.6], sunI: 1.4 });
+  const floor = [];
+  for (let r = 1; r < hh - 1; r++) for (let c = 1; c < w - 1; c++) floor.push({ x: c + 0.5, y: -0.5, z: r + 0.5, color: r % 2 ? 0xd9a866 : 0xcf9c5b });
+  floor.push({ x: dc + 0.5, y: -0.5, z: hh - 0.5, color: 0xcf9c5b });
+  inst(box1, white(), floor, false);
+  const wallMat = lam(h.wall), capMat = lam(0x3a2a1e), woodMat = lam(0x9c6a3a);
+  mesh(Box(w, 1.8, 1), wallMat, w / 2, 0.9, 0.5);
+  mesh(Box(w - 2, 0.5, 0.06), woodMat, w / 2, 0.25, 1.03);
+  mesh(Box(w, 0.1, 1.04), capMat, w / 2, 1.85, 0.5);
+  for (const x of [0.5, w - 0.5]) { mesh(Box(1, 1.8, hh - 1), wallMat, x, 0.9, 1 + (hh - 1) / 2); mesh(Box(1.04, 0.1, hh - 1), capMat, x, 1.85, 1 + (hh - 1) / 2); }
+  mesh(Box(dc, 0.3, 1), capMat, dc / 2, 0.15, hh - 0.5);
+  mesh(Box(w - dc - 1, 0.3, 1), capMat, dc + 1 + (w - dc - 1) / 2, 0.15, hh - 0.5);
+  mesh(Box(0.8, 0.03, 0.56), lam(0xc97b4a), dc + 0.5, 0.015, hh - 1.42);
+  mesh(Box(1, 0.02, 1), new T.MeshBasicMaterial({ color: 0xfff3c4 }), dc + 0.5, 0.011, hh - 0.5).castShadow = false;
+  addCol({ x0: 0, z0: 0, x1: w, z1: 1 }); addCol({ x0: 0, z0: 0, x1: 1, z1: hh }); addCol({ x0: w - 1, z0: 0, x1: w, z1: hh });
+  addCol({ x0: 0, z0: hh - 1, x1: dc, z1: hh }); addCol({ x0: dc + 1, z0: hh - 1, x1: w, z1: hh });
+  m.warps.push({ test: (x, z) => z > hh - 0.72, go: () => go('world', h.c + 1.5, h.r + 2.5, 0) });
+  return m;
+}
+// 家具
+function windowAt(x) {
+  mesh(Box(1.0, 0.8, 0.06), lam(0x7a4d24), x, 1.15, 1.02);
+  mesh(Box(0.86, 0.66, 0.08), lam(0xbfeaff, { emissive: 0x4f96b8 }), x, 1.15, 1.03);
+  mesh(Box(0.05, 0.66, 0.1), lam(0x7a4d24), x, 1.15, 1.03);
+}
+function bed(x, z, color, act) {
+  const g = grp(x, 0, z), wood = lam(0x8a5a33);
+  mesh(Box(0.9, 0.28, 1.7), wood, 0, 0.14, 0, g);
+  mesh(Box(0.82, 0.14, 1.6), lam(0xfff6ea), 0, 0.33, 0, g);
+  mesh(Box(0.84, 0.1, 1.05), lam(color), 0, 0.42, 0.28, g);
+  mesh(Box(0.6, 0.1, 0.32), lam(0xffffff), 0, 0.44, -0.58, g);
+  mesh(Box(0.9, 0.6, 0.08), wood, 0, 0.3, -0.86, g);
+  addCol({ x0: x - 0.45, z0: z - 0.9, x1: x + 0.45, z1: z + 0.85 });
+  look(x, z + 0.55, '查看', act, 1.2);
+}
+function shelf(x, z, text, goods) {
+  const g = grp(x, 0, z), cols = goods ? [0xe8503a, 0xf2b84b, 0x57b85a, 0x8ff3ff, 0xfff6dc] : [0xc0392b, 0x2e6fb0, 0x3d9c4e, 0xe0b040, 0x7a5aa8];
+  mesh(Box(0.94, 1.34, 0.4), lam(0x8a5a33), 0, 0.67, 0, g);
+  for (let i = 0; i < 3; i++) {
+    mesh(Box(0.84, 0.3, 0.05), lam(0x5a3a1e), 0, 0.26 + i * 0.4, 0.19, g);
+    for (let j = 0; j < 5; j++) {
+      const hgt = goods ? 0.16 : 0.2 + rng() * 0.07;
+      mesh(goods ? Cyl(0.06, 0.06, hgt, 8) : Box(0.11, hgt, 0.06), lam(cols[Math.floor(rng() * 5)]), -0.32 + j * 0.16, 0.13 + i * 0.4 + hgt / 2, 0.2, g);
+    }
+  }
+  addCol({ x0: x - 0.47, z0: z - 0.2, x1: x + 0.47, z1: z + 0.2 });
+  look(x, z, goods ? '查看' : '阅读', text);
+}
+function tableAt(x, z) {
+  const g = grp(x, 0, z);
+  mesh(Cyl(0.52, 0.52, 0.07, 20), lam(0xd9a866), 0, 0.5, 0, g);
+  mesh(Cyl(0.08, 0.14, 0.5, 8), lam(0x8a5a33), 0, 0.25, 0, g);
+  addCol({ x, z, r: 0.5 }); return g;
+}
+function stool(x, z) {
+  mesh(Cyl(0.19, 0.19, 0.07, 12), lam(0xc59a62), x, 0.3, z); mesh(Cyl(0.05, 0.08, 0.28, 6), lam(0x8a5a33), x, 0.14, z);
+  addCol({ x, z, r: 0.19 });
+}
+function fireplace(x, z) {
+  const g = grp(x, 0, z), stone = lam(0xa9a296);
+  mesh(Box(1.3, 1.0, 0.5), stone, 0, 0.5, 0, g);
+  mesh(Box(1.46, 0.1, 0.6), lam(0x8a5a33), 0, 1.05, 0.02, g);
+  mesh(Box(0.7, 0.7, 0.4), stone, 0, 1.45, -0.06, g);
+  mesh(Box(0.74, 0.56, 0.1), lam(0x241a14), 0, 0.3, 0.22, g);
+  const fire = mesh(new T.ConeGeometry(0.2, 0.42, 7), new T.MeshBasicMaterial({ color: 0xffa02e }), 0, 0.24, 0.26, g); fire.castShadow = false;
+  const fire2 = mesh(new T.ConeGeometry(0.11, 0.26, 6), new T.MeshBasicMaterial({ color: 0xffe07a }), 0, 0.16, 0.3, g); fire2.castShadow = false;
+  const glow = new T.PointLight(0xff9a3c, 5, 6, 1.6); glow.position.set(0, 0.5, 0.7); g.add(glow);
+  cur.tick.push(() => { const k = 0.85 + Math.sin(time * 13) * 0.1 + Math.sin(time * 7.3) * 0.08; fire.scale.set(1, k, 1); fire2.scale.set(1, 1.6 - k, 1); glow.intensity = 5 * k; });
+  addCol({ x0: x - 0.65, z0: z - 0.25, x1: x + 0.65, z1: z + 0.25 });
+  look(x, z, '查看', '炉火烧得正旺，暖洋洋的。');
+}
+function stove(x, z, text) {
+  const g = grp(x, 0, z);
+  mesh(Box(0.9, 0.62, 0.6), lam(0x4a4f57), 0, 0.31, 0, g);
+  mesh(Box(0.5, 0.2, 0.05), lam(0xff8a3c, { emissive: 0xc9501a }), 0, 0.22, 0.3, g);
+  mesh(Cyl(0.24, 0.2, 0.24, 14), lam(0xc8ced6), 0.1, 0.74, 0, g);
+  mesh(Cyl(0.21, 0.21, 0.02, 14), lam(0xf2c97a), 0.1, 0.85, 0, g);
+  const steam = [0, 1, 2].map(i => { const s = mesh(Sph(0.07, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }), 0.1, 1, 0, g); s.castShadow = false; return s; });
+  cur.tick.push(() => steam.forEach((s, i) => { const p = (time * 0.6 + i / 3) % 1; s.position.y = 0.95 + p * 0.6; s.position.x = 0.1 + Math.sin(p * 5 + i) * 0.06; s.scale.setScalar(0.6 + p); s.material.opacity = 0.5 * (1 - p); }));
+  addCol({ x0: x - 0.45, z0: z - 0.3, x1: x + 0.45, z1: z + 0.3 });
+  look(x, z, '查看', text);
+}
+function barrel(x, z) {
+  mesh(Cyl(0.3, 0.27, 0.62, 12), lam(0xa8642a), x, 0.31, z);
+  for (const y of [0.14, 0.48]) mesh(Cyl(0.305, 0.305, 0.05, 12), lam(0x5a4a3a), x, y, z);
+  addCol({ x, z, r: 0.3 });
+}
+function crate(x, z, s) {
+  s = s || 0.6; mesh(Box(s, s, s), lam(0xc59a62), x, s / 2, z); mesh(Box(s + 0.02, 0.06, s + 0.02), lam(0x8a5a33), x, s - 0.05, z);
+  addCol({ x0: x - s / 2, z0: z - s / 2, x1: x + s / 2, z1: z + s / 2 });
+}
+function plant(x, z) {
+  mesh(Cyl(0.2, 0.15, 0.3, 10), lam(0xc9744a), x, 0.15, z);
+  mesh(Sph(0.3), lam(0x57b85a), x, 0.55, z); mesh(Sph(0.2), lam(0x3d9c4e), x + 0.12, 0.78, z - 0.05);
+  addCol({ x, z, r: 0.22 });
+}
+function potAt(x, z, key) {
+  const g = grp(x, 0, z);
+  mesh(Sph(0.24, 14, 10), lam(0xc9744a), 0, 0.22, 0, g).scale.y = 0.95;
+  mesh(Cyl(0.14, 0.11, 0.12, 12), lam(0xb5653d), 0, 0.46, 0, g);
+  addCol({ x, z, r: 0.25 });
+  look(x, z, '查看', () => {
+    if (state.pots[key]) return say([['', '罐子里空空的。']]);
+    state.pots[key] = true; say([['', '罐子里好像有东西……\n找到了一枚星贝！']], () => { addCoins(1); sfx.coin(); });
+  });
+}
+function rug(x, z, w, d, color, inner) {
+  mesh(Box(w, 0.02, d), lam(color), x, 0.011, z).castShadow = false;
+  mesh(Box(w - 0.3, 0.02, d - 0.3), lam(inner), x, 0.016, z).castShadow = false;
+}
+
+/* ───────────── 掉落物与粒子（只存在于当前地图） ───────────── */
 const drops = [];
 function drop(type, x, y, z) {
   const m = new T.Mesh(type === 'coin' ? starGeo : heartGeo, type === 'coin' ? starMat : heartMat);
-  m.castShadow = true; scene.add(m);
+  m.castShadow = true; cur.group.add(m);
   const a = rnd() * 6.28;
   drops.push({ type, m, x, y, z, vx: Math.cos(a) * 0.7, vz: Math.sin(a) * 0.7, vy: 4.2, age: 0 });
 }
-const parts = [], pGeo = new T.BoxGeometry(0.09, 0.09, 0.09), pMats = {};
+const parts = [], pGeo = Box(0.09, 0.09, 0.09), pMats = {};
 function burst(x, y, z, color, n, spd, up) {
   const mat = pMats[color] || (pMats[color] = lam(color));
   for (let i = 0; i < n; i++) {
-    const m = new T.Mesh(pGeo, mat); m.position.set(x, y, z); scene.add(m);
+    const m = new T.Mesh(pGeo, mat); m.position.set(x, y, z); cur.group.add(m);
     const a = rnd() * 6.28, s = spd * (0.4 + rnd() * 0.6), life = 0.45 + rnd() * 0.4;
     parts.push({ m, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.5 + rnd() * 0.7), life, max: life });
   }
 }
 
-/* ───────────── 状态、存档（仅用于页面热更新） ───────────── */
-const state = { sword: false, coins: 0, hp: 6, cut: [], chestA: false, chestB: false, well: false, demo: false, started: false, x: START.x, z: START.z };
+/* ───────────── 状态 ───────────── */
+const state = { sword: false, coins: 0, hp: 6, maxHp: 6, cut: [], pots: {}, chestA: false, chestB: false, chestC: false, chestD: false,
+  well: false, demo: false, started: false, map: 'world', x: START.x, z: START.z };
 let mode = 'title';      // title | play | dialog | wait | dead
 let time = 0;
 
-chestAt(6.5, 20.5, 'chestA', () => {
-  state.sword = true; $('slot').classList.add('has');
-  getItem(makeSword(), [['', '得到了「木剑」！'], ['', '面前没有可以互动的东西时，\n按 A（空格）就会挥剑。\n挡路的灌木丛可以砍掉。']]);
-});
-chestAt(11.5, 1.5, 'chestB', () => {
-  const s = new T.Mesh(starGeo, starMat); s.scale.setScalar(1.8);
-  getItem(s, [['', '得到了 20 枚星贝！']], () => addCoins(20));
-});
-bushes.forEach((b, i) => acts.push({ o: b, label: '查看', on: () => b.alive && !state.sword, act: () => say([['', '灌木丛长得很密，过不去。\n要是有把剑就好了……']]) }));
+/* ═════════════ 世界地图 ═════════════ */
+const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissive: 0x1b8fa8 }));
+(function buildWorld() {
+  const m = makeMap('world', { ground: GROUND, obj: OBJ });
+  const W = m.W, H = m.H;
+  const L = { grass: [], path: [], sand: [], bed: [], cliff: [], topG: [], topP: [], hiBed: [], hiWater: [], plank: [], rail: [], post: [], step: [], stem: [], petal: [], tuft: [] };
+  const waterTiles = [], falls = [];
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = GROUND[r][c], x = c + 0.5, z = r + 0.5, alt = (c + r) % 2;
+    if (ch === '.' || ch === ',') {
+      L.grass.push({ x, z, y: -0.5, color: alt ? 0x8fd45f : 0x84ca55 });
+      if (ch === ',') for (let i = 0; i < 4; i++) {
+        const fx = c + 0.15 + rng() * 0.7, fz = r + 0.15 + rng() * 0.7;
+        L.stem.push({ x: fx, y: 0.07, z: fz });
+        L.petal.push({ x: fx, y: 0.16, z: fz, color: [0xffffff, 0xffd84d, 0xff8fb1, 0xffffff][i] });
+      } else if (rng() < 0.16) for (let i = 0; i < 3; i++)
+        L.tuft.push({ x: c + 0.25 + rng() * 0.5, y: 0.09, z: r + 0.25 + rng() * 0.5, ry: rng() * 3, s: 0.7 + rng() * 0.6 });
+    } else if (ch === 'p') L.path.push({ x, z, y: -0.5, color: alt ? 0xe9cc8d : 0xe2c382 });
+    else if (ch === 's') L.sand.push({ x, z, y: -0.5, color: alt ? 0xf6e6ac : 0xf1df9f });
+    else if (ch === 'w' || ch === 'b') {
+      L.bed.push({ x, z, y: -1.1, color: r >= 21 ? 0x2a8cc0 : 0x48a9d4 });
+      if (ch === 'w') { waterTiles.push({ x: c, z: r, y: -0.14 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 }); }
+    } else if (ch === '^') {
+      const s = m.stair[r * W + c], n = s.len * 4;
+      for (let j = 0; j < 4; j++) {
+        const k = (r - s.r0) * 4 + j, top = PH * (1 - (k + 0.5) / n) + 0.05;
+        L.step.push({ x, z: r + (j + 0.5) / 4, y: (top - 1) / 2, sy: top + 1, color: k % 2 ? 0xd8cfbb : 0xcbc1ab });
+      }
+    } else {                                     // 高台
+      const v = 0.96 + rng() * 0.08;
+      if (ch === 'W' || ch === 'B') {
+        L.hiBed.push({ x, z, y: (PH - 0.6 - 1) / 2, color: 0x4a9fca });
+        L.hiWater.push({ x, z, y: PH - 0.14, rx: -Math.PI / 2 });
+        if (ch === 'W') {
+          waterTiles.push({ x: c, z: r, y: PH - 0.13 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
+          if (r + 1 < H && !HIGH.includes(GROUND[r + 1][c])) falls.push({ x, z: r + 1 });
+        }
+      } else {
+        L.cliff.push({ x, z, y: (PH - 0.25 - 1) / 2, color: tmpC.setRGB(0.76 * v, 0.56 * v, 0.36 * v).getHex() });
+        (ch === 'P' ? L.topP : L.topG).push({ x, z, y: PH - 0.125, color: ch === 'P' ? (alt ? 0xe9cc8d : 0xe2c382) : (alt ? 0xa6de6c : 0x9bd562) });
+      }
+    }
+    if (ch === 'b' || ch === 'B') {
+      const y0 = ch === 'B' ? PH : 0;
+      for (let j = 0; j < 4; j++) L.plank.push({ x: c + 0.125 + j * 0.25, y: y0 - 0.03, z, color: j % 2 ? 0xb9834c : 0xa9743f });
+      for (const dz of [0.05, 0.95]) { L.rail.push({ x, y: y0 + 0.36, z: r + dz }); L.post.push({ x, y: y0 + 0.2, z: r + dz }); }
+    }
+  }
+  inst(box1, white(), L.grass, false);
+  inst(box1, white(), L.path, false);
+  inst(box1, white(), L.sand, false);
+  inst(box1, white(), L.bed, false);
+  inst(Box(1, PH + 0.75, 1), white(), L.cliff);
+  inst(Box(1, 0.25, 1), white(), L.topG);
+  inst(Box(1, 0.25, 1), white(), L.topP);
+  inst(Box(1, PH + 0.4, 1), white(), L.hiBed);
+  inst(Box(1, 1, 0.25), white(), L.step);
+  inst(Box(0.22, 0.1, 1.04), white(), L.plank);
+  inst(Box(1.02, 0.07, 0.07), lam(0x8b5a2b), L.rail);
+  inst(Box(0.1, 0.44, 0.1), lam(0x7a4d24), L.post);
+  inst(Cyl(0.012, 0.012, 0.14, 5), lam(0x4a9a3f), L.stem, false, false);
+  inst(Sph(0.06, 8, 6), white(), L.petal, false, false);
+  inst(new T.ConeGeometry(0.05, 0.2, 5), lam(0x5db54a), L.tuft, false, false);
 
-function killBush(i, quiet) {
-  const b = bushes[i]; if (!b.alive) return;
-  b.alive = false; b.col.on = false; b.g.visible = false;
-  if (!state.cut.includes(i)) state.cut.push(i);
-  if (quiet) return;
-  sfx.cut(); burst(b.x, heightAt(b.x, b.z) + 0.35, b.z, 0x57b85a, 12, 2.4, 3.2);
-  const k = rnd(); if (k < 0.55) drop('coin', b.x, 0.4, b.z); else if (k < 0.72) drop('heart', b.x, 0.4, b.z);
-}
+  const waterMat = new T.MeshLambertMaterial({ color: 0x55c8f2, transparent: true, opacity: 0.74 });
+  const sea = new T.Mesh(new T.PlaneGeometry(280, 240), waterMat);
+  sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -0.15, H / 2); sea.receiveShadow = true; m.group.add(sea);
+  inst(new T.PlaneGeometry(1, 1), waterMat, L.hiWater, false, true);
+  m.tick.push(() => { sea.position.y = -0.15 + Math.sin(time * 1.3) * 0.015; });
+  // 瀑布
+  if (falls.length) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+    const g2 = cv.getContext('2d'); g2.fillStyle = '#7fd6f5'; g2.fillRect(0, 0, 64, 128);
+    for (let i = 0; i < 46; i++) { g2.fillStyle = 'rgba(255,255,255,' + (0.35 + rng() * 0.55) + ')'; g2.fillRect(rng() * 64, rng() * 128, 2 + rng() * 4, 14 + rng() * 40); }
+    const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.colorSpace = T.SRGBColorSpace;
+    const fm = new T.MeshBasicMaterial({ map: tex }), foam = [];
+    for (const f of falls) {
+      const fl = mesh(new T.PlaneGeometry(1, PH + 0.1), fm, f.x, PH / 2 - 0.15, f.z + 0.02); fl.castShadow = false;
+      for (let i = 0; i < 3; i++) { const b = mesh(Sph(0.2, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), f.x - 0.3 + i * 0.3, -0.12, f.z + 0.2); b.castShadow = false; foam.push({ m: b, p: rng() * 6 }); }
+    }
+    m.tick.push(dt => { tex.offset.y += dt * 0.9; for (const f of foam) { const s = 0.8 + Math.sin(time * 5 + f.p) * 0.35; f.m.scale.set(s, 0.35, s); } });
+  }
+  waterFx(waterTiles, 110);
+  buildObjects();
+
+  HOUSES.forEach(house);
+  signAt(15.5, 11.45, '【汐风村】\n西：村子广场 东：木桥、东原野\n南：细浪滩');
+  signAt(13.5, 19.5, '【细浪滩】\n涨潮的时候请不要靠近水边。');
+  signAt(24.5, 5.6, '【风见丘】\n沿石阶向上。风大，请按住帽子。');
+  signAt(31.5, 11.4, '【东原野】\n东：风铃林（林深路窄，别离开小路）');
+  signAt(45.6, 6.5, '【潮音洞】\n洞里很暗，小心脚下。');
+  signAt(39.6, 18.4, '【贝壳滩】\n往北回到风铃林。');
+
+  // 水井
+  {
+    const x = 7.5, z = 11.5, g = grp(x, 0, z);
+    mesh(Cyl(0.42, 0.45, 0.42, 14), lam(0xb9b2a4), 0, 0.21, 0, g);
+    mesh(Cyl(0.31, 0.31, 0.02, 14), lam(0x55c8f2), 0, 0.425, 0, g);
+    for (const sx of [-0.38, 0.38]) mesh(Box(0.07, 0.9, 0.07), lam(0x8a5a33), sx, 0.75, 0, g);
+    mesh(new T.ConeGeometry(0.62, 0.36, 4), lam(0xe2553f), 0, 1.36, 0, g).rotation.y = Math.PI / 4;
+    addCol({ x, z, r: 0.46 });
+    look(x, z, '查看', () => {
+      if (!state.well) { state.well = true; say([['', '井水清澈见底。'], ['', '咦，井沿上放着一枚星贝！']], () => { addCoins(1); sfx.coin(); }); }
+      else say([['', '井水清澈见底，映着天上的云。']]);
+    });
+  }
+  // 风见石
+  {
+    const x = 26.5, z = 1.35, y = PH, g = grp(x, y, z);
+    mesh(Box(1.1, 0.2, 0.7), lam(0x9aa3ab), 0, 0.1, 0, g);
+    mesh(Box(0.72, 1.3, 0.26), lam(0x8c97a6), 0, 0.85, 0, g);
+    for (let i = 0; i < 4; i++) mesh(Box(i % 2 ? 0.3 : 0.44, 0.05, 0.02), lam(0x8ff3ff, { emissive: 0x39c6de }), i % 2 ? -0.06 : 0, 1.25 - i * 0.2, 0.14, g);
+    crystal.position.set(0, 1.9, 0); crystal.scale.y = 1.5; crystal.castShadow = true; g.add(crystal);
+    m.tick.push(dt => { crystal.rotation.y += dt * (state.demo ? 3 : 0.8); crystal.position.y = 1.9 + Math.sin(time * 2) * 0.06; crystal.material.emissive.setHex(state.demo ? 0x5fe8ff : 0x1b8fa8); });
+    addCol({ x0: x - 0.55, z0: z - 0.35, x1: x + 0.55, z1: z + 0.35 });
+    look(x, z, '查看', () => {
+      const first = !state.demo; state.demo = true;
+      if (first) { sfx.item(); burst(x, y + 1.9, z, 0x8ff3ff, 26, 2.6, 4); }
+      say(first ? [['', '石碑上刻着古老的文字……'], ['', '「当海风再次吹起，\n沉睡的岛屿便会醒来。」'], ['', '碑顶的晶石亮了起来，\n一道光指向了东边的森林！']]
+                : [['', '「当海风再次吹起，\n沉睡的岛屿便会醒来。」\n晶石的光指着东边的森林。']]);
+    });
+  }
+  // 潮音洞洞口（开在山壁上）
+  {
+    const x = 44.5, stone = lam(0x9aa3ab);
+    mesh(Box(0.98, 1.24, 0.06), new T.MeshBasicMaterial({ color: 0x0b0e16 }), x, 0.62, 5.0).castShadow = false;
+    for (const sx of [-0.57, 0.57]) mesh(Box(0.18, 1.3, 0.22), stone, x + sx, 0.65, 5.07);
+    mesh(Box(1.36, 0.2, 0.24), stone, x, 1.38, 5.07);
+    const enter = () => go('cave', 10.5, 14.4, Math.PI);
+    m.warps.push({ test: (px, pz, mx, mz) => Math.abs(px - x) < 0.4 && pz < 5.45 && pz > 5 && mz < -0.3, go: enter });
+    m.acts.push({ o: { x, z: 5.05 }, label: '进洞', reach: 0.9, act: enter });
+  }
+  // 风铃树
+  {
+    const x = 53.2, z = 13.6, g = grp(x, 0, z), chimes = [];
+    mesh(Cyl(0.42, 0.62, 2.4, 10), lam(0x7a5233), 0, 1.2, 0, g);
+    [[0, 3.0, 0, 1.55, 0x58c08a], [-0.95, 2.5, 0.3, 1.0, 0x4fb37f], [0.95, 2.6, -0.2, 1.05, 0x4fb37f], [0.1, 3.95, -0.1, 0.95, 0x7ad6a2]].forEach(p => mesh(Sph(p[3], 18, 14), lam(p[4]), p[0], p[1], p[2], g));
+    const shellMat = lam(0xfff3c4, { emissive: 0x8a6a2a });
+    for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI * 2 + 0.3, hgr = new T.Group(); hgr.position.set(Math.cos(a) * 1.25, 2.0 + (i % 3) * 0.12, Math.sin(a) * 1.0 + 0.5); g.add(hgr);
+      mesh(Cyl(0.006, 0.006, 0.5, 4), lam(0xffffff), 0, -0.25, 0, hgr); mesh(starGeo, shellMat, 0, -0.56, 0, hgr).scale.setScalar(0.75);
+      chimes.push(hgr);
+    }
+    m.tick.push(() => chimes.forEach((c, i) => { c.rotation.z = Math.sin(time * 1.7 + i * 1.3) * 0.22; c.rotation.x = Math.cos(time * 1.3 + i) * 0.12; }));
+    addCol({ x, z, r: 0.62 });
+    look(x, z, '查看', () => { sfx.chime(); say([['', '一棵挂满贝壳风铃的大树。\n叮铃……叮铃……']]); }, 1.5);
+  }
+  // 漂流瓶
+  {
+    const x = 44.5, z = 20.5, g = grp(x, 0, z); g.rotation.z = 1.2; g.position.y = 0.08;
+    mesh(Cyl(0.07, 0.07, 0.24, 10), lam(0x8fe0c0, { transparent: true, opacity: 0.75 }), 0, 0.05, 0, g);
+    mesh(Cyl(0.03, 0.04, 0.1, 8), lam(0x8fe0c0, { transparent: true, opacity: 0.75 }), 0, 0.2, 0, g);
+    mesh(Cyl(0.032, 0.032, 0.04, 8), lam(0xb9834c), 0, 0.26, 0, g);
+    look(x, z, '查看', '沙子里半埋着一只漂流瓶。\n里面的纸条写着：\n「心之贝睡在会唱歌的山洞里。」', 0.9);
+  }
+  // 宝箱
+  chestAt(6.5, 20.5, 'chestA', () => {
+    state.sword = true; $('slot').classList.add('has');
+    getItem(makeSword(), [['', '得到了「木剑」！'], ['', '面前没有可以互动的东西时，\n按 A（空格）就会挥剑。\n挡路的灌木丛可以砍掉。']]);
+  });
+  chestAt(11.5, 1.5, 'chestB', () => { const s = new T.Mesh(starGeo, starMat); s.scale.setScalar(1.8); getItem(s, [['', '得到了 20 枚星贝！']], () => addCoins(20)); });
+  chestAt(37.5, 9.5, 'chestD', () => { const s = new T.Mesh(starGeo, starMat); s.scale.setScalar(1.8); getItem(s, [['', '树丛后面藏着一只箱子。\n得到了 15 枚星贝！']], () => addCoins(15)); });
+
+  // 村民
+  const elder = npc('汐爷爷', 5.6, 11.3, { skin: 0xf2c9a0, hair: 0xf2f2ee, top: 0x7a5aa8, legs: 0x4b3a66, robe: true }, () =>
+    state.chestC ? ['哦？你身上多了一股海潮的气息……是找到心之贝了吧。', '洞里那扇石门，连我也没见它开过。\n总有一天，你会知道门后是什么。']
+    : state.demo ? ['你见到风见石了？晶石指着东边……那边是风铃林。', '林子北面的山壁上有个潮音洞。\n洞里很暗，可别逞强啊。']
+    : state.sword ? ['这把木剑挺适合你嘛！', '走到灌木丛跟前挥一挥，就能把它砍掉。\n桥在村子东边，沿着大路一直走。']
+    : ['哟，你醒啦，小旅人。这里是汐风村，岛上唯一的村子。', '今早你被海浪冲上了岸。想去岛的东边看看？\n可惜桥头长满了灌木丛，过不去喽。', '对了，南边沙滩上也漂来一只箱子。\n里面说不定有用得上的东西，去瞧瞧吧。', '累了就进我家歇歇，门没锁。']);
+  elder.mk(Sph(0.14, 12, 10), 0xf2f2ee, 0, -0.15, 0.15, elder.head).scale.set(1.15, 1, 0.6);
+  elder.mk(Cyl(0.02, 0.02, 0.6, 6), 0x8a5a33, 0.3, 0.3, 0.1);
+  const girl = npc('小铃', 12.5, 10.6, { skin: 0xffdcc0, hair: 0xf08a3c, top: 0xffd24a, legs: 0xfff6dc, robe: true }, () =>
+    state.sword ? ['哇，是木剑！砍灌木丛的时候，有时会掉出星贝哦。', '东边的原野上有黏糊糊的噗噗冻。\n被撞到会疼的，小心点！', '要是受伤了，就去我家找妈妈喝鱼汤！']
+    : ['我叫小铃！那只圆滚滚的团子鸡叫「年糕」。', '它最喜欢被人摸了，你也去摸摸看嘛。'], { wander: true });
+  for (const sx of [-0.2, 0.2]) girl.mk(Sph(0.11, 10, 8), 0xf08a3c, sx, 0.17, -0.06, girl.head);
+  const fisher = npc('渔夫阿浪', 9.5, 20.7, { skin: 0xe9b98c, hair: 0x333a55, top: 0x2fa39a, legs: 0x5a4a3a }, () =>
+    state.chestA ? ['钓了一上午，一条都没上钩。', '……这事别告诉村长。']
+    : ['今天的海风真舒服啊……', '那只箱子？早上被浪冲上来的。\n我忙着钓鱼，你想要就拿去吧。']);
+  fisher.mk(new T.ConeGeometry(0.38, 0.2, 16), 0xe8cf7a, 0, 0.24, 0, fisher.head);
+  { const rod = fisher.mk(Cyl(0.012, 0.02, 1.5, 6), 0x6b4423, 0.26, 0.75, 0.55); rod.rotation.x = 0.95;
+    fisher.mk(Cyl(0.004, 0.004, 1.0, 4), 0xffffff, 0.26, 0.7, 1.16); fisher.fixedArm = true; }
+  const painter = npc('画家青禾', 51.3, 15.3, { skin: 0xffdcc0, hair: 0x2f3f5a, top: 0xf7f2e6, legs: 0x4a6a8a }, () =>
+    state.chestC ? ['你从潮音洞回来了？脸色不错嘛。', '等我画完这棵树，也想进洞看看那扇石门。']
+    : ['嘘——我正在画这棵风铃树呢。', '风一吹，树上的贝壳就叮当作响。\n听说很久以前，岛民把心愿系在树枝上。', '往北穿过林子，山壁上有个潮音洞。\n涨潮的时候，洞里会传出歌声哦。'], { face: 0.9 });
+  painter.mk(Sph(0.2, 12, 8), 0xd9483b, 0.05, 0.2, -0.02, painter.head).scale.y = 0.4;
+  {
+    const g = grp(51.95, 0, 14.75); g.rotation.y = -0.6;
+    for (const sx of [-0.2, 0.2]) mesh(Box(0.04, 0.95, 0.04), lam(0x8a5a33), sx, 0.46, 0.1, g).rotation.x = 0.15;
+    mesh(Box(0.04, 0.95, 0.04), lam(0x8a5a33), 0, 0.46, -0.14, g).rotation.x = -0.25;
+    mesh(Box(0.56, 0.46, 0.04), lam(0xfffaf0), 0, 0.72, 0.1, g);
+    mesh(Sph(0.13, 10, 8), lam(0x58c08a), 0.02, 0.76, 0.12, g).scale.z = 0.2;
+    mesh(Box(0.05, 0.16, 0.02), lam(0x7a5233), 0.02, 0.62, 0.125, g);
+    addCol({ x: 51.95, z: 14.75, r: 0.28 });
+    look(51.95, 14.75, '查看', '画布上是一棵还没画完的风铃树。');
+  }
+  critter(8.5, 10.2); critter(14.4, 15.6);
+  slime(26.5, 10.5, 0x57d6b0); slime(28.5, 14.5, 0xff8fb1); slime(25.5, 16.5, 0x57d6b0);
+  slime(41.5, 15.5, 0x57d6b0); slime(46.5, 16.5, 0xff8fb1); slime(35.5, 16.6, 0xffc857);
+  m.area = () => P.y > 0.9 || P.z < 5 ? '风见丘' : P.z >= 18.8 ? (P.x >= 32 ? '贝壳滩' : '细浪滩') : P.x >= 32 ? '风铃林' : P.x >= 19 ? '东原野' : '汐风村';
+})();
+
+/* ═════════════ 室内 ═════════════ */
+(function buildRooms() {
+  // 村长的家
+  room(HOUSES[0]);
+  windowAt(6.2);
+  shelf(1.55, 1.22, '《汐风岛志》\n「岛的东边是风铃林。林子北面的山壁上有个洞，\n涨潮时会传出歌声，岛民叫它潮音洞。」');
+  shelf(2.55, 1.22, '《航海日记》\n字迹已经被海水泡得模糊了。\n只看得清最后一行：「……风停的那天，岛就睡着了。」');
+  fireplace(4.4, 1.25);
+  rug(4.5, 3.7, 3.2, 2, 0xb5483a, 0xd9705a);
+  bed(7.4, 1.95, 0x7a5aa8, () => say([['', '铺得整整齐齐的床，看起来很软。\n要躺下歇一会儿吗？', { choices: ['歇一会儿', '算了'], pick: i => {
+    if (i === 1) return null;
+    $('fade').classList.add('on'); setTimeout(() => $('fade').classList.remove('on'), 900);
+    state.hp = state.maxHp; setHearts(); sfx.heart();
+    return [['', '呼……呼……'], ['', '睡了一觉，体力全满了！']];
+  } }]]));
+  { const g = tableAt(2.2, 3.9); mesh(Cyl(0.1, 0.12, 0.14, 10), lam(0xfff6ea), 0.1, 0.6, 0, g); mesh(Box(0.3, 0.03, 0.22), lam(0xfff6dc), -0.2, 0.55, 0.1, g); }
+  stool(1.4, 4.4); stool(3.0, 4.4);
+  potAt(1.4, 5.5, 'h1a'); potAt(7.5, 5.5, 'h1b'); plant(7.5, 4.2);
+
+  // 小铃的家
+  room(HOUSES[1]);
+  windowAt(3.2);
+  stove(1.6, 1.32, '锅里的鱼汤咕嘟咕嘟地冒着泡，好香。');
+  shelf(4.6, 1.22, '架子上摆着贝壳、木头小船，\n还有一只缝得歪歪扭扭的布团子鸡。');
+  bed(7.4, 1.95, 0xff8fb1, '被子上绣着一圈小浪花。'); bed(6.3, 1.95, 0xffd24a, '小铃的床。枕头边放着一只海螺。');
+  rug(4.2, 4, 2.6, 1.8, 0x3f86d6, 0x7ab5ea);
+  { const g = tableAt(4.2, 4); for (const sx of [-0.2, 0.2]) { mesh(Cyl(0.11, 0.07, 0.08, 10), lam(0xfff6ea), sx, 0.58, 0.05, g); mesh(Cyl(0.09, 0.09, 0.01, 10), lam(0xf2c97a), sx, 0.62, 0.05, g); } }
+  stool(3.4, 4.4); stool(5.0, 4.4);
+  plant(1.4, 5.5); barrel(7.5, 5.5); potAt(1.4, 4.5, 'h2a');
+  const mom = npc('汐音阿姨', 2.7, 2.3, { skin: 0xffdcc0, hair: 0x8a4a2a, top: 0xff9d8a, legs: 0xfff6dc, robe: true }, () => {
+    const hurt = state.hp < state.maxHp; state.hp = state.maxHp; setHearts(); if (hurt) sfx.heart();
+    return hurt ? ['哎呀，你受伤了？快，趁热把这碗鱼汤喝了。', ['', '喝下热乎乎的鱼汤，体力全满了！'], '小铃又跑出去玩了吧？这孩子。']
+      : ['是被海浪冲上来的那个孩子呀，身体没事了吧？', '小铃又跑出去玩了。要是在外面受了伤，\n随时回来喝碗鱼汤。'];
+  });
+  mom.mk(Sph(0.13, 10, 8), 0x8a4a2a, 0, 0.24, -0.08, mom.head);
+  mom.mk(Box(0.3, 0.3, 0.03), 0xfff6ea, 0, 0.34, 0.2);
+
+  // 贝壳杂货铺
+  room(HOUSES[2]);
+  shelf(2.0, 1.22, '架子上摆着一罐罐腌海带。', true); shelf(3.0, 1.22, '贝壳磨成的纽扣，五颜六色的。', true); shelf(6.2, 1.22, '「风铃林蘑菇干」……闻起来有点怪。', true); shelf(7.2, 1.22, '一排空瓶子，标签上写着「下次进货」。', true);
+  mesh(Box(5, 0.7, 0.6), lam(0xa8642a), 3.5, 0.35, 3.0); mesh(Box(5.1, 0.08, 0.7), lam(0xe0bb85), 3.5, 0.74, 3.0);
+  addCol({ x0: 1, z0: 2.7, x1: 6, z1: 3.3 });
+  { const b = mesh(Box(0.34, 0.2, 0.26), lam(0xe8a857), 4.5, 0.88, 3.0); b.castShadow = true; mesh(Box(0.34, 0.2, 0.26), lam(0xe8a857), 4.1, 0.88, 3.05); mesh(starGeo, starMat, 2.2, 0.82, 3.0).rotation.x = -Math.PI / 2; }
+  barrel(1.45, 4.6); barrel(1.45, 5.4); crate(7.45, 5.4); crate(7.45, 4.75, 0.5); plant(7.5, 3.6);
+  rug(4.5, 4.6, 2.2, 1.4, 0x57b85a, 0x8fd49a);
+  const shopTalk = () => [
+    ['阿贝', state.hp < state.maxHp ? '欢迎光临贝壳杂货铺！\n哎呀，你看起来有点累。' : '欢迎光临贝壳杂货铺！'],
+    ['阿贝', '刚出炉的蜂蜜面包，5 枚星贝一个，\n吃了体力全满。要来一个吗？', { choices: ['买一个（5 星贝）', '不用了'], pick: i => {
+      if (i === 1) return [['阿贝', '好嘞，随时再来。']];
+      if (state.coins < 5) return [['阿贝', '哎呀，星贝不够呢。\n砍砍灌木丛，说不定能找到一些。']];
+      addCoins(-5); state.hp = state.maxHp; setHearts(); sfx.heart();
+      return [['', '吃掉了蜂蜜面包，体力全满了！'], ['阿贝', '谢谢惠顾！']];
+    } }],
+  ];
+  const keeper = npc('阿贝', 4.5, 2.1, { skin: 0xe9b98c, hair: 0x3a5f8a, top: 0x57b85a, legs: 0x5a4a3a }, shopTalk);
+  keeper.mk(Box(0.34, 0.32, 0.03), 0xfff6ea, 0, 0.36, 0.19);
+  look(4.5, 3.25, '买东西', () => { keeper.face = 0; P.face = Math.PI; keeper.speak(); }, 1.0);
+})();
+
+/* ═════════════ 潮音洞 ═════════════ */
+(function buildCave() {
+  const m = makeMap('cave', { name: '潮音洞', ground: CAVE, obj: CAVE_OBJ, flat: true, bg: 0x0b0e16, hemi: [0x9fb4ff, 0x232838, 0.8], sunI: 0.55, lantern: true });
+  const W = m.W, H = m.H, wall = [], floor = [], bedI = [], pool = [], waterTiles = [];
+  const open = (c, r) => c >= 0 && r >= 0 && c < W && r < H && CAVE[r][c] !== '#';
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = CAVE[r][c], x = c + 0.5, z = r + 0.5;
+    if (ch === '#') {
+      const v = 0.85 + rng() * 0.3, hgt = 0.8 + rng() * 0.3;
+      wall.push({ x, z, y: hgt - 1, color: tmpC.setRGB(0.1 * v, 0.115 * v, 0.19 * v).getHex() });
+      let near = false; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (open(c + dc, r + dr)) near = true;
+      if (near) addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
+    } else if (ch === 'w') {
+      bedI.push({ x, z, y: -1.1, color: 0x1f6f9a }); pool.push({ x, z, y: -0.12, rx: -Math.PI / 2 });
+      waterTiles.push({ x: c, z: r, y: -0.11 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
+    } else floor.push({ x, z, y: -0.5, color: (c + r) % 2 ? 0xa9afc2 : 0x9da3b8 });
+  }
+  inst(Box(1, 2, 1), white(), wall);
+  inst(box1, white(), floor, false);
+  inst(box1, white(), bedI, false);
+  inst(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ color: 0x4fd8ff, emissive: 0x1479a8, transparent: true, opacity: 0.8 }), pool, false, false);
+  waterFx(waterTiles, 10);
+  buildObjects();
+  for (const p of [[5.2, 3.2, 0x7fe9ff], [15.5, 3.4, 0xc9a8ff], [7.6, 12.6, 0x7fe9ff]]) { const l = new T.PointLight(p[2], 9, 8, 1.6); l.position.set(p[0], 1.0, p[1]); m.group.add(l); }
+  // 出口
+  mesh(Box(1, 0.02, 1), new T.MeshBasicMaterial({ color: 0xfff3c4 }), 10.5, 0.011, H - 0.5).castShadow = false;
+  m.warps.push({ test: (x, z) => z > H - 0.72, go: () => go('world', 44.5, 5.95, 0) });
+  // 石门
+  {
+    const x = 6.5, g = grp(x, 0, 2.0);
+    mesh(Box(1.5, 1.5, 0.2), lam(0x8c97a6), 0, 0.75, 0, g);
+    mesh(Box(0.04, 1.4, 0.22), lam(0x4a5068), 0, 0.72, 0.01, g);
+    const s = mesh(starGeo, lam(0x39c6de, { emissive: 0x1b8fa8 }), 0, 0.95, 0.11, g); s.scale.setScalar(1.7);
+    m.tick.push(() => s.material.emissive.setHex(Math.sin(time * 2) > 0 ? 0x1b8fa8 : 0x167892));
+    addCol({ x0: x - 0.75, z0: 1.9, x1: x + 0.75, z1: 2.12 });
+    look(x, 2.1, '查看', '一扇紧闭的石门。\n门上有个贝壳形状的凹槽，隐隐发着光。\n……现在还打不开。', 1.0);
+  }
+  look(6.0, 6.0, '查看', '水潭深处传来嗡嗡的回声，\n像是有人在很远的地方唱歌。', 0.95);
+  chestAt(17.5, 2.6, 'chestC', () => {
+    const hrt = new T.Mesh(heartGeo, heartMat); hrt.scale.setScalar(2);
+    getItem(hrt, [['', '得到了「心之贝」！\n体力上限增加了一颗心。'], ['', '洞穴深处似乎传来了轻轻的歌声……']], () => { state.maxHp += 2; state.hp = state.maxHp; buildHearts(); });
+  });
+  slime(7.3, 9.4, 0xb48cff); slime(14.5, 5.6, 0xb48cff); slime(13.5, 11.5, 0x7fe9ff);
+})();
+cur = maps.world; cur.group.visible = true;
 
 /* ───────────── HUD 与对话 ───────────── */
 const heartSvg = fill => '<svg viewBox="0 0 26 24"><path d="M13 22C4 15 1.5 11 1.5 7.2 1.5 4 4 1.5 7 1.5c2.2 0 4.4 1.3 6 3.6 1.6-2.3 3.8-3.6 6-3.6 3 0 5.5 2.5 5.5 5.7C24.5 11 22 15 13 22z" fill="' + fill + '" stroke="#17404d" stroke-width="2" stroke-linejoin="round"/></svg>';
-$('hearts').innerHTML = [0, 1, 2].map(() => '<div class="heart">' + heartSvg('rgba(255,246,220,.25)') + '<div class="fill">' + heartSvg('#ff4f6a') + '</div></div>').join('');
+function buildHearts() {
+  $('hearts').innerHTML = Array.from({ length: state.maxHp / 2 }, () => '<div class="heart">' + heartSvg('rgba(255,246,220,.25)') + '<div class="fill">' + heartSvg('#ff4f6a') + '</div></div>').join('');
+  setHearts();
+}
 function setHearts() { document.querySelectorAll('.heart .fill').forEach((f, i) => { f.style.width = clamp(state.hp - i * 2, 0, 2) * 50 + '%'; }); }
 function addCoins(n) { state.coins += n; $('coinN').textContent = state.coins; }
 
-const dlg = { lines: [], i: 0, n: 0, text: '', active: false, done: null };
-function say(lines, done) { dlg.lines = lines; dlg.i = 0; dlg.done = done || null; dlg.active = true; mode = 'dialog'; document.body.classList.add('dlg'); showLine(); }
+const dlg = { lines: [], i: 0, n: 0, text: '', active: false, done: null, opt: null, sel: 0 };
+function say(lines, done) { dlg.lines = lines.slice(); dlg.i = 0; dlg.done = done || null; dlg.active = true; mode = 'dialog'; document.body.classList.add('dlg'); showLine(); }
 function showLine() {
-  const ln = dlg.lines[dlg.i]; dlg.text = ln[1]; dlg.n = 0;
+  const ln = dlg.lines[dlg.i]; dlg.text = ln[1]; dlg.n = 0; dlg.opt = null; dlg.pending = ln[2] || null;
   $('dname').textContent = ln[0]; $('dname').style.display = ln[0] ? '' : 'none';
-  $('dtext').textContent = ''; $('dialog').classList.add('on'); $('dnext').classList.remove('on');
+  $('dtext').textContent = ''; $('dialog').classList.add('on'); $('dnext').classList.remove('on'); $('choice').classList.remove('on');
+}
+function drawChoice() { $('choice').innerHTML = dlg.opt.choices.map((t, i) => '<button type="button" class="opt' + (i === dlg.sel ? ' sel' : '') + '" data-i="' + i + '">' + t + '</button>').join(''); }
+function lineDone() {
+  dlg.n = dlg.text.length; $('dtext').textContent = dlg.text;
+  if (dlg.pending) { dlg.opt = dlg.pending; dlg.pending = null; dlg.sel = 0; drawChoice(); $('choice').classList.add('on'); }
+  else $('dnext').classList.add('on');
 }
 function advance() {
-  if (dlg.n < dlg.text.length) { dlg.n = dlg.text.length; $('dtext').textContent = dlg.text; $('dnext').classList.add('on'); return; }
+  if (dlg.n < dlg.text.length) { lineDone(); return; }
+  if (dlg.opt) {
+    const o = dlg.opt; dlg.opt = null; $('choice').classList.remove('on');
+    const more = o.pick(dlg.sel); if (more && more.length) dlg.lines.splice(dlg.i + 1, 0, ...more);
+  }
   dlg.i++;
   if (dlg.i < dlg.lines.length) { sfx.blip(); showLine(); return; }
   dlg.active = false; $('dialog').classList.remove('on'); document.body.classList.remove('dlg'); mode = 'play';
   const d = dlg.done; dlg.done = null; if (d) d();
 }
+function moveChoice(d) { if (!dlg.opt) return false; const n = dlg.opt.choices.length; dlg.sel = (dlg.sel + d + n) % n; drawChoice(); sfx.blip(); return true; }
+$('choice').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.opt'); if (!b || !dlg.opt) return;
+  e.preventDefault(); dlg.sel = +b.dataset.i; audioInit(); advance();
+});
 function getItem(m, lines, done) {
   P.hold = m; m.scale.multiplyScalar(1.5); m.position.set(0, 1.5, 0); P.g.add(m); P.face = 0; sfx.item();
   say(lines, () => { P.g.remove(m); P.hold = null; if (done) done(); });
 }
 let areaName = '', areaTimer = 0;
-function areaOf() { return P.y > 0.9 || P.z < 5 ? '风见丘' : P.z >= 18.8 ? '细浪滩' : P.x >= 19 ? '东原野' : '汐风村'; }
+const areaOf = () => cur.area ? cur.area() : cur.name;
 function showArea(n) { areaName = n; $('area').textContent = n; $('area').classList.add('on'); areaTimer = 2.4; }
+
+/* ───────────── 切换地图 ───────────── */
+let warpArmed = true;
+function enterMap(id, x, z, face) {
+  for (const d of drops) d.m.parent.remove(d.m); drops.length = 0;
+  for (const p of parts) p.m.parent.remove(p.m); parts.length = 0;
+  cur.group.visible = false; cur = maps[id] || maps.world; cur.group.visible = true; state.map = cur.id;
+  scene.background.setHex(cur.bg); hemi.color.setHex(cur.hemi[0]); hemi.groundColor.setHex(cur.hemi[1]); hemi.intensity = cur.hemi[2];
+  sun.intensity = cur.sunI; lantern.visible = cur.lantern;
+  P.x = x; P.z = z; P.y = heightAt(x, z); P.face = P.rot = face; P.kx = P.kz = 0; P.swing = 0; swordPivot.visible = false; arcMat.opacity = 0;
+  P.g.position.set(P.x, P.y, P.z); P.g.rotation.y = P.rot;
+  camT.set(P.x, P.y, P.z); warpArmed = false;
+}
+function go(id, x, z, face) {
+  if (mode !== 'play') return;
+  mode = 'wait'; sfx.door(); $('fade').classList.add('on');
+  setTimeout(() => { enterMap(id, x, z, face); $('fade').classList.remove('on'); mode = 'play'; }, 330);
+}
 
 /* ───────────── 声音 ───────────── */
 let actx = null, muted = false;
@@ -787,6 +1179,8 @@ const sfx = {
   hurt: () => tone(170, 0.22, 'square', 0.07, 0, 70),
   hit: () => tone(320, 0.09, 'square', 0.05, 0, 120),
   pop: () => tone(700, 0.1, 'triangle', 0.07, 0, 1400),
+  door: () => { tone(220, 0.09, 'triangle', 0.08); tone(165, 0.14, 'triangle', 0.08, 0.09); },
+  chime: () => [1568, 2093, 1760, 2349, 1976].forEach((f, i) => tone(f, 0.5, 'sine', 0.05, i * 0.16)),
 };
 $('snd').addEventListener('click', () => { muted = !muted; $('snd').classList.toggle('off', muted); audioInit(); $('snd').blur(); });
 
@@ -796,8 +1190,12 @@ const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arr
 const ACTION = ['Space', 'Enter', 'KeyJ', 'KeyZ', 'KeyX', 'KeyK'];
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 addEventListener('keydown', e => {
-  if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); if (mode === 'title' && !e.repeat) startGame(); }
-  else if (ACTION.includes(e.code)) { e.preventDefault(); if (!e.repeat && document.activeElement !== $('snd')) onAction(); }
+  const k = KEYMAP[e.code];
+  if (k) {
+    e.preventDefault();
+    if (dlg.opt) { if (!e.repeat) moveChoice(k === 'up' || k === 'left' ? -1 : 1); return; }
+    keys[k] = true; if (mode === 'title' && !e.repeat) startGame();
+  } else if (ACTION.includes(e.code)) { e.preventDefault(); if (!e.repeat && document.activeElement !== $('snd')) onAction(); }
 });
 addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
 addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = false; });
@@ -821,7 +1219,7 @@ addEventListener('pointermove', e => {
 const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; $('joyknob').style.transform = ''; const j = $('joy'); j.style.left = j.style.top = j.style.bottom = ''; };
 addEventListener('pointerup', joyEnd); addEventListener('pointercancel', joyEnd);
 $('abtn').addEventListener('pointerdown', e => { e.preventDefault(); onAction(); });
-$('dialog').addEventListener('pointerdown', e => { e.preventDefault(); onAction(); });
+$('dialog').addEventListener('pointerdown', e => { e.preventDefault(); if (!dlg.opt) onAction(); });
 $('start').addEventListener('click', () => startGame());
 
 function startGame() {
@@ -833,7 +1231,7 @@ function startGame() {
 function findTarget() {
   let best = null, bd = 9;
   const fx = Math.sin(P.face), fz = Math.cos(P.face), py = heightAt(P.x, P.z);
-  for (const a of acts) {
+  for (const a of cur.acts) {
     if (a.on && !a.on()) continue;
     const dx = a.o.x - P.x, dz = a.o.z - P.z, d = Math.hypot(dx, dz);
     if (d > (a.reach || 1.15) || Math.abs(heightAt(a.o.x, a.o.z) - py) > 0.8) continue;
@@ -853,11 +1251,19 @@ function onAction() {
 }
 
 /* ───────────── 更新 ───────────── */
+function killBush(b, quiet) {
+  if (!b.alive) return;
+  b.alive = false; b.col.on = false; b.g.visible = false;
+  if (!state.cut.includes(b.key)) state.cut.push(b.key);
+  if (quiet) return;
+  sfx.cut(); burst(b.x, heightAt(b.x, b.z) + 0.35, b.z, 0x57b85a, 12, 2.4, 3.2);
+  const k = rnd(); if (k < 0.55) drop('coin', b.x, 0.4, b.z); else if (k < 0.72) drop('heart', b.x, 0.4, b.z);
+}
 function swordHit() {
   const fx = Math.sin(P.face), fz = Math.cos(P.face);
   const inArc = (x, z, reach) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < reach && (d < 0.5 || (dx * fx + dz * fz) / d > 0.2); };
-  bushes.forEach((b, i) => { if (b.alive && inArc(b.x, b.z, 1.3) && Math.abs(heightAt(b.x, b.z) - P.y) < 0.8) killBush(i); });
-  for (const s of slimes) if (s.alive && inArc(s.x, s.z, 1.4)) {
+  for (const b of cur.bushes) if (b.alive && inArc(b.x, b.z, 1.3) && Math.abs(heightAt(b.x, b.z) - P.y) < 0.8) killBush(b);
+  for (const s of cur.slimes) if (s.alive && inArc(s.x, s.z, 1.4)) {
     s.hp--; s.flash = 0.14; sfx.hit();
     const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1; s.kx = dx / d * 7; s.kz = dz / d * 7;
     if (s.hp <= 0) {
@@ -874,8 +1280,8 @@ function hurt(fromX, fromZ) {
   if (state.hp <= 0) {
     mode = 'dead'; $('fade').classList.add('on');
     setTimeout(() => {
-      P.x = START.x; P.z = START.z + 0.9; P.face = 0; P.kx = P.kz = 0; P.inv = 0; state.hp = 6; setHearts();
-      camT.set(P.x, 0, P.z); $('fade').classList.remove('on');
+      enterMap('world', START.x, START.z + 0.9, 0); P.inv = 0; P.g.visible = true; state.hp = state.maxHp; setHearts();
+      $('fade').classList.remove('on');
       say([['', '……你在村口醒了过来。\n是汐爷爷把你背回来的。']]);
     }, 1100);
   }
@@ -891,9 +1297,9 @@ function updatePlayer(dt) {
     P.phase += dt * 11 * Math.min(1, len);
   }
   if (Math.abs(P.kx) + Math.abs(P.kz) > 0.05) { moveBody(P, P.kx * dt, P.kz * dt, PR); const k = Math.exp(-9 * dt); P.kx *= k; P.kz *= k; }
-  for (const o of npcs.concat(critters)) {
+  for (const list of [cur.npcs, cur.critters]) for (const o of list) {
     const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz), min = PR + o.rad;
-    if (d < min && d > 1e-4 && Math.abs(heightAt(o.x, o.z) - P.y) < 0.8) { moveBody(P, dx / d * (min - d), dz / d * (min - d), PR); }
+    if (d < min && d > 1e-4 && Math.abs(heightAt(o.x, o.z) - P.y) < 0.8) moveBody(P, dx / d * (min - d), dz / d * (min - d), PR);
   }
   P.walk += ((moving ? 1 : 0) - P.walk) * Math.min(1, dt * 14);
   P.y += (heightAt(P.x, P.z) - P.y) * Math.min(1, dt * 20);
@@ -910,10 +1316,14 @@ function updatePlayer(dt) {
   if (P.hold) { P.armL.rotation.x = P.armR.rotation.x = -3.0; P.hold.rotation.y = -P.rot + time * 1.5; P.hold.position.y = 1.42 + Math.sin(time * 3) * 0.03; }
   if (P.inv > 0) { P.inv -= dt; P.g.visible = P.inv <= 0 || Math.floor(P.inv * 14) % 2 === 0; }
   state.x = P.x; state.z = P.z;
-  const a = areaOf(); if (a !== areaName && mode === 'play') showArea(a);
+  if (mode === 'play') {
+    const w = cur.warps.find(w => w.test(P.x, P.z, mx, mz));
+    if (!w) warpArmed = true; else if (warpArmed) w.go();
+    const a = areaOf(); if (a !== areaName) showArea(a);
+  }
 }
 function updateNpcs(dt) {
-  for (const n of npcs) {
+  for (const n of cur.npcs) {
     let moving = false;
     if (n.wander && mode === 'play') {
       if (Math.hypot(P.x - n.x, P.z - n.z) < 1.4) { n.tx = null; n.face = Math.atan2(P.x - n.x, P.z - n.z); }
@@ -937,7 +1347,7 @@ function updateNpcs(dt) {
     n.g.position.set(n.x, heightAt(n.x, n.z), n.z); n.g.rotation.y = n.rot;
     pose(n, n.walk, n.phase, time); if (n.fixedArm) n.armR.rotation.x = -1.1;
   }
-  for (const c of critters) {
+  for (const c of cur.critters) {
     if (c.hop > 0) {
       c.hop -= dt; if (mode === 'play') moveBody(c, c.dx * dt, c.dz * dt, c.rad);
       c.g.position.y = Math.sin(clamp(1 - c.hop / 0.32, 0, 1) * Math.PI) * 0.16;
@@ -955,7 +1365,7 @@ function updateNpcs(dt) {
   }
 }
 function updateSlimes(dt) {
-  for (const s of slimes) {
+  for (const s of cur.slimes) {
     if (!s.alive) {
       s.dead += dt;
       if (s.dead > 40 && Math.hypot(P.x - s.hx, P.z - s.hz) > 9) { s.alive = true; s.hp = 2; s.x = s.hx; s.z = s.hz; s.g.visible = true; s.t = 1; s.kx = s.kz = 0; }
@@ -998,56 +1408,50 @@ function updateWorld(dt) {
     if (d.vy !== 0 || d.y > gy) { d.vy -= 16 * dt; d.y += d.vy * dt; if (d.y <= gy) { d.y = gy; d.vy = 0; } }
     d.m.position.set(d.x, d.y + Math.sin(time * 4 + i) * 0.03, d.z); d.m.rotation.y = time * 3 + i;
     if (d.age > 0.35 && dist < 0.45) {
-      if (d.type === 'coin') { addCoins(1); sfx.coin(); } else { state.hp = Math.min(6, state.hp + 2); setHearts(); sfx.heart(); }
-      scene.remove(d.m); drops.splice(i, 1);
-    } else if (d.age > 25) { scene.remove(d.m); drops.splice(i, 1); }
+      if (d.type === 'coin') { addCoins(1); sfx.coin(); } else { state.hp = Math.min(state.maxHp, state.hp + 2); setHearts(); sfx.heart(); }
+      d.m.parent.remove(d.m); drops.splice(i, 1);
+    } else if (d.age > 25) { d.m.parent.remove(d.m); drops.splice(i, 1); }
   }
   // 粒子
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]; p.life -= dt;
-    if (p.life <= 0) { scene.remove(p.m); parts.splice(i, 1); continue; }
+    if (p.life <= 0) { p.m.parent.remove(p.m); parts.splice(i, 1); continue; }
     p.vy -= 10 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
     p.m.rotation.x += dt * 7; p.m.rotation.z += dt * 5; p.m.scale.setScalar(p.life / p.max);
   }
-  // 宝箱盖
-  for (const c of chests) if (state[c.key]) { c.t = Math.min(1, (c.t || 1) + dt * 3); c.lid.rotation.x = -1.9 * (1 - (1 - c.t) * (1 - c.t)); }
-  // 水
-  sea.position.y = -0.15 + Math.sin(time * 1.3) * 0.015;
-  if (fallTex) fallTex.offset.y += dt * 0.9;
-  for (const f of foam) { const s = 0.8 + Math.sin(time * 5 + f.p) * 0.35; f.m.scale.set(s, 0.35, s); }
-  sparks.forEach((s, i) => {
-    s.p += dt / s.d; if (s.p >= 1) resetSpark(s);
-    const k = Math.sin(s.p * Math.PI);
-    dummy.position.set(s.x, s.y, s.z); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.scale.set(k, 1, 1); dummy.updateMatrix(); sparkMesh.setMatrixAt(i, dummy.matrix);
-  });
-  sparkMesh.instanceMatrix.needsUpdate = true;
-  crystal.rotation.y += dt * (state.demo ? 3 : 0.8); crystal.position.y = 1.9 + Math.sin(time * 2) * 0.06;
-  crystal.material.emissive.setHex(state.demo ? 0x5fe8ff : 0x1b8fa8);
+  for (const c of cur.chests) if (state[c.key]) { c.t = Math.min(1, (c.t || 1) + dt * 3); c.lid.rotation.x = -1.9 * (1 - (1 - c.t) * (1 - c.t)); }
+  for (const f of cur.tick) f(dt);
   // 对话打字
   if (dlg.active && dlg.n < dlg.text.length) {
     const before = Math.floor(dlg.n); dlg.n = Math.min(dlg.text.length, dlg.n + dt * 42); const now = Math.floor(dlg.n);
     if (now !== before) { $('dtext').textContent = dlg.text.slice(0, now); if (now % 3 === 0) sfx.blip(); }
-    if (dlg.n >= dlg.text.length) $('dnext').classList.add('on');
+    if (dlg.n >= dlg.text.length) lineDone();
   }
   // 提示
   const t = mode === 'play' ? findTarget() : null;
   $('prompt').classList.toggle('on', !!t); if (t) $('ptext').textContent = t.label;
   if (areaTimer > 0) { areaTimer -= dt; if (areaTimer <= 0) $('area').classList.remove('on'); }
 }
-const camT = new T.Vector3(9, 0, 10.5);
+const camT = new T.Vector3(9, 0, 10.5), shC = new T.Vector3();
 function updateCamera(dt) {
-  const aspect = innerWidth / innerHeight;
-  const D = clamp(20 / aspect, 18, 34);
+  const aspect = innerWidth / innerHeight, W = cur.W, H = cur.H;
+  const D = clamp(20 / aspect, 18, 34) * (aspect > 1 ? cur.zoom : 1);
   const hw = 0.231 * D * aspect;
   let tx, ty, tz;
   if (mode === 'title') { tx = 9 + Math.sin(time * 0.25) * 2.2; ty = 0; tz = 10.6; }
   else { tx = P.x; ty = P.y; tz = P.z + 0.2; }
   tx = hw - 2 < W - hw + 2 ? clamp(tx, hw - 2, W - hw + 2) : W / 2;
-  tz = clamp(tz, 3.2, H - 4);
+  tz = clamp(tz, Math.min(3.2, H / 2), Math.max(H - 4, H / 2));
   const k = Math.min(1, dt * 5.5);
   camT.x += (tx - camT.x) * k; camT.y += (ty - camT.y) * k; camT.z += (tz - camT.z) * k;
   camera.position.set(camT.x, camT.y + 0.4 + D * 0.731, camT.z + D * 0.682);
   camera.lookAt(camT.x, camT.y + 0.4, camT.z);
+  // 阴影跟着镜头走，并按阴影贴图的像素对齐，避免移动时阴影边缘闪动
+  const texel = SHADOW_R * 2 / 2048;
+  shC.set(camT.x, 0, camT.z - 1.5);
+  const a = shC.dot(sunX), b = shC.dot(sunY);
+  shC.addScaledVector(sunX, Math.round(a / texel) * texel - a).addScaledVector(sunY, Math.round(b / texel) * texel - b);
+  sun.target.position.copy(shC); sun.position.copy(shC).add(SUN_OFF); sun.target.updateMatrixWorld();
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -1064,21 +1468,24 @@ function frame(now) {
 }
 
 /* ───────────── 启动 ───────────── */
+const OLD_BUSH = ['7,9', '13,9', '6,10', '19,12', '20,12', '14,14', '3,16', '10,16'];   // 旧版存的是灌木序号
 function boot(saved) {
   if (saved && saved.started) {
     Object.assign(state, saved);
-    (state.cut || []).slice().forEach(i => { if (bushes[i]) killBush(i, true); });
-    P.x = state.x; P.z = state.z; P.y = heightAt(P.x, P.z); camT.set(P.x, P.y, P.z);
+    state.cut = (state.cut || []).map(k => typeof k === 'number' ? 'world:' + OLD_BUSH[k] : k);
+    state.pots = state.pots || {}; state.maxHp = state.maxHp || 6;
+    for (const id in maps) for (const b of maps[id].bushes) if (state.cut.includes(b.key)) killBush(b, true);
+    enterMap(maps[state.map] ? state.map : 'world', state.x, state.z, 0); warpArmed = true;
     if (state.sword) $('slot').classList.add('has');
     document.body.classList.remove('title'); mode = 'play'; areaName = areaOf();
   }
-  $('coinN').textContent = state.coins; setHearts(); resize(); updateCamera(1);
+  $('coinN').textContent = state.coins; buildHearts(); resize(); updateCamera(1);
   requestAnimationFrame(frame);
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => JSON.parse(JSON.stringify(state)));
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
-window.__game = { P, state, heightAt, say: say, mode: () => mode };
+window.__game = { P, state, heightAt, mode: () => mode, map: () => cur.id, enterMap };
 })();
 </script>
 </body>
