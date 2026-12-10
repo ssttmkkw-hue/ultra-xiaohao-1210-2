@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>汐风岛物语</title>
-<meta name="claude:search" content="汐风岛物语是一个可以直接在浏览器里玩的 2.5D 俯视角日式 RPG 试玩版。玩家在海岛上走动，和村民对话，进屋休息或买面包，开宝箱拿木剑、砍灌木丛、收集星贝，再穿过风铃林去探索潮音洞。画面是明亮的低多边形玩具箱风格，支持键盘和手机触屏。A small top-down 2.5D action RPG demo with a village, house interiors, a forest, a cave, dialogue and slimes.">
+<meta name="claude:search" content="汐风岛物语是一个可以直接在浏览器里玩的 2.5D 俯视角日式动作 RPG 试玩版。玩家在海岛上和村民对话、进屋休息、逛杂货铺，用木剑、木盾、回旋贝对付噗噗冻、滚滚栗、泡泡螺和洞蝠，穿过风铃林进潮音洞解开机关，挑战头目噗噗冻大王。画面是明亮的低多边形玩具箱风格，支持键盘和手机触屏。A small top-down 2.5D action RPG demo with a village, a forest, a cave dungeon, items and a boss.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
 <style>
@@ -48,6 +48,18 @@ body {
 #slot.has svg { opacity: 1; }
 #snd {
   font: inherit; font-size: 20px; color: var(--paper); cursor: pointer; width: 52px; justify-content: center;
+}
+#slotB { min-width: 58px; height: 52px; justify-content: center; position: relative; }
+#slotB .cap { position: absolute; left: 6px; top: 3px; font-family: var(--display); font-size: 12px; opacity: .8; }
+#slotBi { display: flex; }
+#slotBi svg { width: 30px; height: 30px; }
+#slotBi b { position: absolute; right: 6px; bottom: 1px; font: 400 14px var(--display); }
+#bagBtn { font: 400 18px var(--display); color: var(--paper); cursor: pointer; width: 52px; justify-content: center; }
+@media (max-width: 520px) {
+  #hud { left: 10px; } #tr { right: 10px; gap: 5px; }
+  #hearts { flex-wrap: wrap; max-width: 148px; }
+  #slot, #slotB { min-width: 46px; height: 46px; padding: 4px; }
+  #snd, #bagBtn { width: 42px; padding: 4px; }
 }
 #snd.off { opacity: .45; text-decoration: line-through; }
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -108,7 +120,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .opt.sel::before { content: "▶"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--coral); }
 @keyframes bob { to { transform: translateY(5px); } }
 
-#joy, #abtn { display: none; }
+#joy, #abtn, #bbtn { display: none; }
 body.touch #joy {
   display: block; position: fixed; left: 34px; bottom: 40px; width: 124px; height: 124px; border-radius: 50%;
   background: rgba(255, 246, 220, .16); border: 2px solid rgba(255, 246, 220, .55); pointer-events: none;
@@ -123,9 +135,46 @@ body.touch #abtn {
   border: 4px solid var(--ink); box-shadow: 0 6px 0 rgba(15, 45, 56, .6);
 }
 body.touch #abtn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(15, 45, 56, .6); }
-body.touch #prompt { bottom: 168px; left: auto; right: 22px; transform: none; }
-body.dlg #joy, body.dlg #abtn, body.title #joy, body.title #abtn, body.title #hud, body.title #tr { display: none; }
+body.touch #bbtn {
+  display: block; position: fixed; right: 130px; bottom: 124px; width: 70px; height: 70px; border-radius: 50%;
+  font-family: var(--display); font-size: 26px; color: #fff; background: var(--coral);
+  border: 4px solid var(--ink); box-shadow: 0 5px 0 rgba(15, 45, 56, .6);
+}
+body.touch #bbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(15, 45, 56, .6); }
+body.touch #prompt { bottom: 210px; left: auto; right: 22px; transform: none; }
+body.dlg #joy, body.dlg #abtn, body.dlg #bbtn, body.title #joy, body.title #abtn, body.title #bbtn, body.title #hud, body.title #tr { display: none; }
 
+#toast { position: fixed; left: 50%; top: 27%; transform: translateX(-50%); font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+#toast.on { opacity: 1; }
+#boss { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); width: min(420px, calc(100% - 32px)); display: none; flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 14px 10px; }
+#boss.on { display: flex; }
+#boss span { font-family: var(--display); font-size: 16px; letter-spacing: .12em; text-align: center; }
+#boss .bar { height: 12px; border-radius: 6px; background: rgba(255, 246, 220, .2); overflow: hidden; }
+#bossHp { display: block; height: 100%; width: 100%; background: var(--coral); transition: width .2s; }
+#bag { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: rgba(15, 45, 56, .55); }
+#bag.on { display: grid; }
+#bag .panel {
+  width: min(520px, 100%); background: var(--paper); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px;
+  box-shadow: 0 6px 0 rgba(15, 45, 56, .55), inset 0 0 0 3px #f1dfae; padding: 18px 20px 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+#bag h2 { margin: 0; font: 400 24px var(--display); letter-spacing: .15em; }
+#bagGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.card {
+  position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: #f6e9c3; border: 3px solid var(--ink); border-radius: 12px; padding: 4px; cursor: pointer;
+  font: 600 13px var(--body); color: var(--ink); text-align: center;
+}
+.card svg { width: 44%; height: auto; }
+.card.fixed { cursor: default; background: #ecdcae; }
+.card.none { opacity: .45; }
+.card.sel { background: var(--gold); box-shadow: 0 0 0 3px var(--coral); }
+.card em { position: absolute; right: 4px; top: 3px; font: 400 13px var(--display); background: var(--coral); color: #fff; border-radius: 6px; padding: 0 6px; }
+#bagDesc { margin: 0; min-height: 4.8em; font-size: 15px; line-height: 1.6; font-weight: 600; }
+#bag .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+#bag .tc, body.touch #bag .kb { display: none; }
+body.touch #bag .tc { display: inline; }
+#bagClose { font: 400 16px var(--display); color: var(--ink); background: var(--gold); border: 3px solid var(--ink); border-radius: 10px; padding: 4px 16px; cursor: pointer; white-space: nowrap; }
 #fade { position: fixed; inset: 0; background: #0b1f27; opacity: 0; pointer-events: none; transition: opacity .3s; }
 #fade.on { opacity: 1; }
 
@@ -166,21 +215,27 @@ body.title #title { display: flex; }
     <span class="cap">A</span>
     <svg viewBox="0 0 32 32"><path d="M25 3l4 4-13 13-4-4z" fill="#e8c98f" stroke="#17404d" stroke-width="2" stroke-linejoin="round"/><path d="M8 15l9 9" stroke="#8b5a2b" stroke-width="4" stroke-linecap="round"/><path d="M11 21l-6 6" stroke="#17404d" stroke-width="4.5" stroke-linecap="round"/></svg>
   </div>
+  <div id="slotB" class="chip" aria-label="B 键道具"><span class="cap">B</span><span id="slotBi"></span></div>
+  <button id="bagBtn" class="chip" type="button" aria-label="道具栏">包</button>
   <button id="snd" class="chip" type="button" aria-label="声音开关">♪</button>
 </div>
 <div id="area"></div>
+<div id="toast" class="chip"></div>
+<div id="boss" class="chip"><span>噗噗冻大王</span><div class="bar"><i id="bossHp"></i></div></div>
 <div id="prompt" class="chip"><kbd id="pkey">空格</kbd><span id="ptext">对话</span></div>
 <div id="dialog"><div id="dname"></div><p id="dtext"></p><div id="dnext">▼</div></div>
 <div id="choice"></div>
 <div id="joy"><div id="joyknob"></div></div>
 <button id="abtn" type="button" aria-label="互动">A</button>
+<button id="bbtn" type="button" aria-label="使用道具">B</button>
+<div id="bag"><div class="panel"><h2>道具</h2><div id="bagGrid"></div><p id="bagDesc"></p><div class="row"><span class="kb">方向键选择，空格装到 B 键，I 关闭</span><span class="tc">点一下道具，装到 B 键</span><button id="bagClose" type="button">关闭</button></div></div></div>
 <div id="fade"></div>
 
 <div id="title">
   <h1>汐风岛物语</h1>
   <p>被海浪送上岸的小旅人，一座安静的渔村，一把还没找到的木剑。先在村子里转转吧。</p>
   <button id="start" type="button">开始冒险</button>
-  <div class="keys">移动：WASD / 方向键 · 互动与挥剑：空格 / J · 手机：左侧拖动摇杆，右侧 A 键</div>
+  <div class="keys">移动：WASD / 方向键 · A 键（互动、挥剑，按住蓄力）：空格 / J · B 键（道具）：K / X · 道具栏：I · 手机：左侧摇杆，右侧 A、B 键</div>
 </div>
 <div id="err" hidden>这个浏览器没能启动 3D 画面（WebGL）。请换一个浏览器再试。</div>
 
@@ -196,7 +251,7 @@ if (!T) { $('err').hidden = false; return; }
    世界地面：. 草地  , 花草地  p 土路  s 沙滩  w 水  b 木桥
              # 高台草地  P 高台土路  W 高台水  B 高台木桥  ^ 石阶（北高南低）
    物件：T 树  R 石头  u 灌木（可砍）  F 栅栏  M 蘑菇  S 树桩  c 水晶
-   洞穴地面：# 岩壁  . 地面  w 水潭  d 出口                              */
+   洞穴地面：# 岩壁  . 地面  w 水潭  d 出口（BOSS 是头目房间）                             */
 const PH = 1.5;
 const GROUND = [
   '#################WW#####################################',
@@ -254,9 +309,9 @@ const CAVE = [
   '######################',
   '######################',
   '####.....#####......##',
-  '###......#####.......#',
-  '###..ww..####...##...#',
-  '###..ww...##....##...#',
+  '###.www..#####.......#',
+  '###.www..####...##...#',
+  '###.www...##....##...#',
   '####......##.........#',
   '#####..........##...##',
   '######....###..#######',
@@ -286,12 +341,26 @@ const CAVE_OBJ = [
   '......................',
   '......................',
 ];
+const BOSS = [
+  '#############',
+  '####.....####',
+  '###.......###',
+  '##.........##',
+  '##.........##',
+  '##.........##',
+  '##.........##',
+  '###.......###',
+  '####.....####',
+  '#####...#####',
+  '######d######',
+];
+const BOSS_OBJ = BOSS.map((row, r) => row.split('').map((ch, c) => (r === 2 && (c === 3 || c === 9)) || (r === 6 && (c === 2 || c === 10)) ? 'c' : '.').join(''));
 const HOUSES = [
   { id: 'h1', c: 3, r: 7, roof: 0xe2553f, name: '村长的家', wall: 0xf3e3c3 },
   { id: 'h2', c: 9, r: 7, roof: 0x3f86d6, name: '小铃的家', wall: 0xcfe6f3 },
   { id: 'h3', c: 5, r: 14, roof: 0xf0a93a, name: '贝壳杂货铺', wall: 0xd5ecc8, shop: true },
 ];
-[GROUND, OBJ, CAVE, CAVE_OBJ].forEach(rows => rows.forEach((row, i) => { if (row.length !== rows[0].length) console.error('地图第 ' + i + ' 行长度不对： ' + row.length); }));
+[GROUND, OBJ, CAVE, CAVE_OBJ, BOSS].forEach(rows => rows.forEach((row, i) => { if (row.length !== rows[0].length) console.error('地图第 ' + i + ' 行长度不对： ' + row.length); }));
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -327,7 +396,7 @@ let cur = null;                    // 当前地图（搭建时指向正在搭建
 const HIGH = '#PWB';
 function makeMap(id, o) {
   const m = Object.assign({ id, name: '', flat: false, zoom: 1, bg: 0x37a6d6, hemi: [0xffffff, 0xa9c98a, 1.55], sunI: 2.3, lantern: false,
-    acts: [], npcs: [], critters: [], slimes: [], bushes: [], chests: [], warps: [], tick: [], stair: {} }, o);
+    acts: [], npcs: [], critters: [], enemies: [], targets: [], bushes: [], chests: [], warps: [], tick: [], stair: {} }, o);
   m.W = m.ground[0].length; m.H = m.ground.length;
   m.cells = Array.from({ length: m.W * m.H }, () => []);
   m.group = new T.Group(); m.group.visible = false; scene.add(m.group);
@@ -393,6 +462,22 @@ function moveBody(o, dx, dz, rad) {
   if (dz && canStand(o.x, o.z + dz, rad, heightAt(o.x, o.z))) o.z += dz;
   resolve(o, rad);
   if (Math.abs(heightAt(o.x, o.z) - y0) > 0.6) { o.x = ox; o.z = oz; }
+}
+
+// 飞行物用：这个点有没有撞上实心的东西（水面、栅栏这类矮东西不算）
+function hitsSolid(x, z, rad, y) {
+  const m = cur, c0 = Math.floor(x), r0 = Math.floor(z);
+  if (x < 0 || z < 0 || x >= m.W || z >= m.H) return true;
+  if (heightAt(x, z) > y + 0.6) return true;
+  for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
+    if (c < 0 || r < 0 || c >= m.W || r >= m.H) continue;
+    for (const col of m.cells[r * m.W + c]) {
+      if (!col.on || col.low) continue;
+      if (col.r !== undefined) { if (Math.hypot(x - col.x, z - col.z) < rad + col.r) return true; }
+      else { const dx = x - clamp(x, col.x0, col.x1), dz = z - clamp(z, col.z0, col.z1); if (dx * dx + dz * dz < rad * rad) return true; }
+    }
+  }
+  return false;
 }
 
 /* ───────────── 搭建用的小工具 ───────────── */
@@ -474,7 +559,7 @@ function buildObjects() {
       for (const y of [0.2, 0.4]) fenceRail.push({ x: c + 0.5, y: h + y, z: r + 0.5 });
       fencePost.push({ x: c + 0.02, y: h + 0.27, z: r + 0.5 });
       if (m.obj[r][c + 1] !== 'F') fencePost.push({ x: c + 0.98, y: h + 0.27, z: r + 0.5 });
-      addCol({ x0: c, z0: r + 0.38, x1: c + 1, z1: r + 0.62 });
+      addCol({ x0: c, z0: r + 0.38, x1: c + 1, z1: r + 0.62, low: true });
     } else if (o === 'M') {
       for (let i = 0; i < 3; i++) {
         const x = c + 0.25 + rng() * 0.5, z = r + 0.25 + rng() * 0.5, s = 0.7 + rng() * 0.7;
@@ -542,6 +627,23 @@ function makeSword() {
   return g;
 }
 
+function makeShield() {
+  const g = new T.Group(), add = (geo, color, z) => { const m = new T.Mesh(geo, lam(color)); m.position.z = z; m.castShadow = true; g.add(m); return m; };
+  add(Cyl(0.24, 0.24, 0.05, 18), 0xc59a62, 0).rotation.x = Math.PI / 2;
+  add(new T.TorusGeometry(0.24, 0.03, 6, 20), 0x8b5a2b, 0.01);
+  add(Sph(0.07, 10, 8), 0xffd24a, 0.04);
+  return g;
+}
+function makeBoomerang() {
+  const g = new T.Group(), m = new T.Mesh(new T.TorusGeometry(0.2, 0.055, 6, 14, Math.PI * 1.15), lam(0xfff3c4, { emissive: 0x8a6a2a }));
+  m.rotation.x = Math.PI / 2; m.scale.z = 0.6; m.castShadow = true; g.add(m); return g;
+}
+function makeBread() {
+  const g = new T.Group(), b = new T.Mesh(Sph(0.2, 12, 10), lam(0xe8a857)); b.scale.set(1.3, 0.7, 0.9); b.castShadow = true; g.add(b);
+  for (const x of [-0.12, 0, 0.12]) { const c = new T.Mesh(Box(0.03, 0.02, 0.18), lam(0xb9773a)); c.position.set(x, 0.135, 0); c.rotation.y = 0.5; g.add(c); }
+  return g;
+}
+
 // 玩家（不属于任何一张地图）
 const START = { x: 4.5, z: 10.7 };
 const PR = 0.27, SWING = 0.26;
@@ -558,6 +660,12 @@ const arcMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opa
 const arc = new T.Mesh(new T.RingGeometry(0.5, 1.0, 20, 1, Math.PI * 1.08, Math.PI * 0.84), arcMat);
 arc.rotation.x = -Math.PI / 2; arc.position.y = 0.46; P.g.add(arc);
 const lantern = new T.PointLight(0xffd9a0, 7, 9, 1.6); lantern.position.set(0, 1.3, 0.2); lantern.visible = false; P.g.add(lantern);
+Object.assign(P, { spin: 0, charge: 0, arm: false, guard: false, guardCd: 0, toss: 0 });
+const ringMat = new T.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
+{ const ring = new T.Mesh(new T.RingGeometry(0.5, 1.6, 30), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.46; P.g.add(ring); }
+const shieldG = makeShield(); shieldG.position.set(0, 0.44, 0.34); shieldG.visible = false; P.g.add(shieldG);
+const boom = { on: false, back: false, x: 0, z: 0, y: 0, vx: 0, vz: 0, dist: 0, hit: null, m: makeBoomerang() };
+boom.m.visible = false; scene.add(boom.m);
 
 /* ───────────── 各种可放置的东西（都放进当前正在搭建的地图） ───────────── */
 function npc(name, x, z, look, talk, extra) {
@@ -577,13 +685,227 @@ function critter(x, z) {
   cur.critters.push(cr);
   cur.acts.push({ o: cr, label: '摸摸', reach: 0.95, act: () => { cr.big = 0.5; cr.face = Math.atan2(P.x - cr.x, P.z - cr.z); sfx.pop(); burst(cr.x, 0.5, cr.z, 0xff8fb1, 5, 1, 2.4); say([['年糕', '咕咕！咕——！\n（它开心地蹦了起来。）']]); } });
 }
+/* 敌人：每种一份「怎么长、怎么动」的定义，放进地图时用 enemy(种类, x, z) */
 const slimeGeo = Sph(0.3, 16, 12);
-function slime(x, z, color) {
-  const g = grp(x, 0, z);
-  const mat = new T.MeshLambertMaterial({ color, transparent: true, opacity: 0.88 });
-  const b = new T.Mesh(slimeGeo, mat); b.position.y = 0.24; b.scale.y = 0.8; b.castShadow = true; g.add(b);
-  for (const sx of [-0.1, 0.1]) { const e = new T.Mesh(Sph(0.04, 8, 6), lam(0x17404d)); e.position.set(sx, 0.3, 0.24); e.scale.y = 1.4; g.add(e); }
-  cur.slimes.push({ g, mat, x, z, hx: x, hz: z, hp: 2, alive: true, t: rnd() * 1.2, hop: 0, dx: 0, dz: 1, kx: 0, kz: 0, flash: 0, dead: 0, face: 0 });
+function eyes(g, y, z, dx, r) { for (const sx of [-dx, dx]) { const e = new T.Mesh(Sph(r || 0.04, 8, 6), lam(0x17404d)); e.position.set(sx, y, z); e.scale.y = 1.4; g.add(e); } }
+// 一蹦一蹦地移动（噗噗冻和大王共用）
+function hopAI(e, dt, playing, p) {
+  let jy = 0, sq = 1;
+  if (e.hop > 0) {
+    e.hop -= dt; const t = clamp(1 - e.hop / p.dur, 0, 1);
+    if (playing) moveBody(e, e.dx * dt, e.dz * dt, e.rad);
+    jy = Math.sin(t * Math.PI) * p.jump; sq = 1 + Math.sin(t * Math.PI) * 0.22;
+    if (e.hop <= 0 && p.land) p.land(e);
+  } else if (playing) {
+    e.t -= dt; if (e.t < 0.22) sq = 0.72 + Math.max(0, e.t);
+    if (e.t <= 0) {
+      e.t = p.wait * (0.8 + rnd() * 0.6); e.hop = p.dur;
+      const dp = Math.hypot(P.x - e.x, P.z - e.z), dh = Math.hypot(e.hx - e.x, e.hz - e.z);
+      const sees = dp < p.sight && Math.abs(heightAt(e.x, e.z) - P.y) < 0.6;
+      let a, sp = p.speed;
+      if (dh > p.leash) a = Math.atan2(e.hz - e.z, e.hx - e.x);
+      else if (sees) { a = Math.atan2(P.z - e.z, P.x - e.x); sp = Math.min(sp, Math.max(0.8, dp / p.dur)); }
+      else a = rnd() * 6.28;
+      e.dx = Math.cos(a) * sp; e.dz = Math.sin(a) * sp; e.face = Math.atan2(e.dx, e.dz);
+    }
+  }
+  const k = e.size || 1;
+  e.y = jy; e.g.position.set(e.x, jy, e.z); e.g.rotation.y = turn(e.g.rotation.y, e.face, Math.min(1, dt * 10));
+  e.g.scale.set(k / Math.sqrt(sq), k * sq, k / Math.sqrt(sq));
+}
+const ENEMY = {
+  // 噗噗冻：蹦着追人
+  slime: {
+    hp: 2, rad: 0.28, dmg: 1, coins: [1, 2],
+    make(e) {
+      const mat = lam(e.color, { transparent: true, opacity: 0.88 }); e.mats.push(mat);
+      const b = new T.Mesh(slimeGeo, mat); b.position.y = 0.24; b.scale.y = 0.8; b.castShadow = true; e.g.add(b); eyes(e.g, 0.3, 0.24, 0.1);
+    },
+    ai(e, dt, playing) { hopAI(e, dt, playing, { wait: 0.9, dur: 0.45, speed: 2.3, jump: 0.4, sight: 5, leash: 5 }); },
+  },
+  // 滚滚栗：看见人先抖一下，然后直线冲撞；撞到墙或盾会晕
+  chestnut: {
+    hp: 3, rad: 0.3, dmg: 1, coins: [2, 3],
+    make(e) {
+      e.color = 0x9a6a3c; const mat = lam(0x8a5a33), sp = lam(0xd9b27a); e.mats.push(mat, sp);
+      e.ball = new T.Group(); e.ball.position.y = 0.3; e.g.add(e.ball);
+      const b = new T.Mesh(Sph(0.27, 14, 12), mat); b.castShadow = true; e.ball.add(b);
+      const up = new T.Vector3(0, 1, 0);
+      for (let i = 0; i < 16; i++) {
+        const th = Math.acos(1 - 1.6 * (i + 0.5) / 16), ph = i * 2.4, dir = new T.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+        if (dir.z > 0.5 && dir.y < 0.65) continue;                   // 脸上不长刺
+        const c = new T.Mesh(new T.ConeGeometry(0.055, 0.17, 5), sp); c.position.copy(dir).multiplyScalar(0.31); c.quaternion.setFromUnitVectors(up, dir); e.ball.add(c);
+      }
+      eyes(e.ball, 0.02, 0.25, 0.09, 0.045);
+    },
+    ai(e, dt, playing) {
+      const dp = Math.hypot(P.x - e.x, P.z - e.z); let shake = 0;
+      e.cd = Math.max(0, (e.cd || 0) - dt); e.dmgNow = 1; e.y = 0;
+      if (e.st === 'dash') {
+        e.dmgNow = 2;
+        if (playing) {
+          e.t -= dt; const ox = e.x, oz = e.z, st = 7.5 * dt;
+          moveBody(e, e.dx * st, e.dz * st, e.rad); e.ball.rotation.x += dt * 20;
+          if (Math.hypot(e.x - ox, e.z - oz) < st * 0.35) { e.st = 'idle'; e.stun = 1.5; e.cd = 1; sfx.thud(); burst(e.x, 0.2, e.z, 0xe0d2b0, 8, 2, 2); }
+          else if (e.t <= 0) { e.st = 'idle'; e.cd = 1.2; e.t = 1; }
+        }
+      } else if (e.st === 'warn') {
+        shake = Math.sin(time * 60) * 0.04; e.face = Math.atan2(P.x - e.x, P.z - e.z);
+        if (playing) { e.t -= dt; if (e.t <= 0) { e.st = 'dash'; e.t = 1.1; e.dx = (P.x - e.x) / (dp || 1); e.dz = (P.z - e.z) / (dp || 1); sfx.dash(); } }
+      } else {
+        e.ball.rotation.x = (e.ball.rotation.x % (Math.PI * 2)) * Math.exp(-10 * dt);
+        if (playing) {
+          if (e.cd <= 0 && dp < 5.5 && Math.abs(heightAt(e.x, e.z) - P.y) < 0.6) { e.st = 'warn'; e.t = 0.55; }
+          else {
+            e.t -= dt;
+            if (e.t <= 0) {
+              e.t = 1.5 + rnd() * 2; e.mv = rnd() < 0.7;
+              const a = Math.hypot(e.hx - e.x, e.hz - e.z) > 4 ? Math.atan2(e.hz - e.z, e.hx - e.x) : rnd() * 6.28;
+              e.dx = Math.cos(a); e.dz = Math.sin(a); if (e.mv) e.face = Math.atan2(e.dx, e.dz);
+            }
+            if (e.mv) moveBody(e, e.dx * 0.9 * dt, e.dz * 0.9 * dt, e.rad);
+          }
+        }
+      }
+      e.g.position.set(e.x + shake, 0, e.z); e.g.rotation.y = turn(e.g.rotation.y, e.face, Math.min(1, dt * 12));
+    },
+    blocked(e) { if (e.st === 'dash') { e.st = 'idle'; e.stun = 1.8; e.cd = 1; } },
+  },
+  // 泡泡螺：远了探头吐水泡，近了缩壳（缩着时剑砍不动）；被回旋贝或弹回的水泡打中会晕
+  snail: {
+    hp: 3, rad: 0.32, dmg: 0, coins: [2, 3], kb: 0, solid: true,
+    make(e) {
+      e.color = 0xd98ad0; const mat = lam(0xd98ad0), m2 = lam(0xfff0c9); e.mats.push(mat, m2);
+      const sh = new T.Mesh(Sph(0.3, 14, 12), mat); sh.position.y = 0.26; sh.scale.set(1, 0.9, 1.05); sh.castShadow = true; e.g.add(sh);
+      const ring = new T.Mesh(new T.TorusGeometry(0.19, 0.045, 6, 16), lam(0xf4c2ee)); ring.position.set(0, 0.36, -0.03); ring.rotation.x = -1.15; e.g.add(ring);
+      e.head = new T.Group(); e.g.add(e.head);
+      const h = new T.Mesh(Sph(0.15, 12, 10), m2); h.position.y = 0.17; h.castShadow = true; e.head.add(h);
+      for (const sx of [-0.07, 0.07]) {
+        const st = new T.Mesh(Cyl(0.015, 0.015, 0.16, 5), m2); st.position.set(sx, 0.34, 0.03); e.head.add(st);
+        const ey = new T.Mesh(Sph(0.04, 8, 6), lam(0x17404d)); ey.position.set(sx, 0.43, 0.03); e.head.add(ey);
+      }
+      const mouth = new T.Mesh(Cyl(0.045, 0.065, 0.08, 8), lam(0x8fd9ff)); mouth.position.set(0, 0.15, 0.15); mouth.rotation.x = Math.PI / 2; e.head.add(mouth);
+      e.out = 0;
+    },
+    guard(e, src) { return src !== 'bubble' && e.out < 0.6 && e.stun <= 0; },
+    stunned(e) { e.out = 1; e.head.position.z = 0.32; e.head.scale.setScalar(1); },
+    ai(e, dt, playing) {
+      const dp = Math.hypot(P.x - e.x, P.z - e.z) || 1;
+      const want = playing && dp > 2.3 && dp < 8.5 && Math.abs(heightAt(e.x, e.z) - P.y) < 0.6 ? 1 : 0;
+      e.out += (want - e.out) * Math.min(1, dt * 6); e.y = 0;
+      if (want) {
+        e.face = Math.atan2(P.x - e.x, P.z - e.z); e.t -= dt;
+        if (e.t <= 0 && e.out > 0.9) { e.t = 2.1; shoot(e.x + (P.x - e.x) / dp * 0.5, e.z + (P.z - e.z) / dp * 0.5, (P.x - e.x) / dp, (P.z - e.z) / dp, e); }
+      } else e.t = Math.max(e.t, 0.9);
+      e.head.position.z = 0.02 + e.out * 0.3; e.head.scale.setScalar(0.3 + e.out * 0.7);
+      e.g.position.set(e.x, 0, e.z); e.g.rotation.y = turn(e.g.rotation.y, e.face, Math.min(1, dt * 6));
+    },
+  },
+  // 洞蝠：在空中绕圈，发现人就俯冲，碰一下立刻飞走
+  bat: {
+    hp: 1, rad: 0.24, dmg: 1, coins: [1, 1], fly: true,
+    make(e) {
+      e.color = 0x6a4aa8; const mat = lam(0x5b3f8f); e.mats.push(mat);
+      const b = new T.Mesh(Sph(0.16, 12, 10), mat); b.castShadow = true; e.g.add(b);
+      for (const sx of [-0.08, 0.08]) {
+        const ear = new T.Mesh(new T.ConeGeometry(0.05, 0.12, 5), mat); ear.position.set(sx, 0.16, 0); e.g.add(ear);
+        const ey = new T.Mesh(Sph(0.035, 8, 6), new T.MeshBasicMaterial({ color: 0xffe07a })); ey.position.set(sx * 0.8, 0.03, 0.14); e.g.add(ey);
+      }
+      e.wings = [-1, 1].map(s => { const w = new T.Group(); w.position.x = s * 0.12; const m = new T.Mesh(Box(0.34, 0.02, 0.2), mat); m.position.x = s * 0.17; m.castShadow = true; w.add(m); e.g.add(w); return w; });
+      e.vx = e.vz = 0; e.fy = 1.0; e.ph = rnd() * 6;
+    },
+    touched(e) { e.st = 'flee'; e.t = 1.4; },
+    ai(e, dt, playing) {
+      const dp = Math.hypot(P.x - e.x, P.z - e.z); let tx, tz, sp, ty = 1.0;
+      if (playing) e.t -= dt;
+      if (e.st === 'swoop') { tx = P.x; tz = P.z; sp = 3.5; ty = 0.5; if (e.t <= 0) { e.st = 'flee'; e.t = 1.4; } }
+      else if (e.st === 'flee') { tx = e.x * 2 - P.x; tz = e.z * 2 - P.z; sp = 2.6; ty = 1.3; if (e.t <= 0) { e.st = 'idle'; e.t = 0.6 + rnd(); } }
+      else { const a = time * 0.9 + e.ph; tx = e.hx + Math.cos(a) * 1.2; tz = e.hz + Math.sin(a) * 1.2; sp = 1.4; if (playing && e.t <= 0 && dp < 5.5) { e.st = 'swoop'; e.t = 2.4; sfx.bat(); } }
+      if (playing) {
+        const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz) || 1, wob = Math.sin(time * 7 + e.ph) * 1.2;
+        e.vx += (dx / d * sp - dz / d * wob - e.vx) * Math.min(1, dt * 4); e.vz += (dz / d * sp + dx / d * wob - e.vz) * Math.min(1, dt * 4);
+        e.x = clamp(e.x + (e.vx + e.kx) * dt, 0.5, cur.W - 0.5); e.z = clamp(e.z + (e.vz + e.kz) * dt, 0.5, cur.H - 0.5);
+        const k = Math.exp(-8 * dt); e.kx *= k; e.kz *= k;
+        if (Math.hypot(e.vx, e.vz) > 0.3) e.face = Math.atan2(e.vx, e.vz);
+      }
+      e.fy += (ty - e.fy) * Math.min(1, dt * 3); e.y = e.fy;
+      const flap = Math.sin(time * 22 + e.ph) * 0.7; e.wings[0].rotation.z = -flap; e.wings[1].rotation.z = flap;
+      e.g.position.set(e.x, e.fy + Math.sin(time * 5 + e.ph) * 0.05, e.z); e.g.rotation.y = turn(e.g.rotation.y, e.face, Math.min(1, dt * 8));
+    },
+  },
+  // 噗噗冻大王：头目。跳起来砸人，半血后变红变快，还会分出小噗噗冻
+  king: {
+    hp: 12, rad: 0.78, dmg: 1, coins: [10, 10], kb: 0, iv: 0.35, noStun: true,
+    make(e) {
+      e.size = 2.7; e.color = 0x57d6b0; e.noRespawn = true;
+      const mat = lam(e.color, { transparent: true, opacity: 0.9 }); e.mats.push(mat);
+      const b = new T.Mesh(slimeGeo, mat); b.position.y = 0.24; b.scale.y = 0.8; b.castShadow = true; e.g.add(b); eyes(e.g, 0.3, 0.25, 0.1);
+      const crown = new T.Group(), gold = lam(0xffd24a, { emissive: 0x6b4a00 }); crown.position.y = 0.5; e.g.add(crown);
+      crown.add(new T.Mesh(Cyl(0.11, 0.1, 0.06, 10), gold));
+      for (let i = 0; i < 5; i++) { const c = new T.Mesh(new T.ConeGeometry(0.03, 0.09, 4), gold), a = i / 5 * 6.283; c.position.set(Math.cos(a) * 0.09, 0.07, Math.sin(a) * 0.09); crown.add(c); }
+    },
+    ai(e, dt, playing) {
+      const rage = e.hp <= e.maxHp / 2;
+      hopAI(e, dt, playing && bossOn, { wait: rage ? 0.55 : 0.95, dur: 0.62, speed: rage ? 4.2 : 3.2, jump: 1.25, sight: 99, leash: 99, land: kingLand });
+    },
+    hurt(e) {
+      drawBoss();
+      if (e.hp > 0 && e.hp <= e.maxHp / 2 && !e.raged) { e.raged = true; e.color = 0xff7f9c; e.mats[0].color.setHex(e.color); sfx.thud(); shake = 0.3; spawnMini(e, 2); }
+    },
+    die() { bossDown(); },
+  },
+};
+function enemy(type, x, z, o) {
+  const d = ENEMY[type];
+  const e = Object.assign({ type, x, z, hx: x, hz: z, y: 0, hp: d.hp, maxHp: d.hp, rad: d.rad, dmg: d.dmg, alive: true, t: 0.4 + rnd() * 1.2, hop: 0, dx: 0, dz: 1,
+    kx: 0, kz: 0, flash: 0, stun: 0, iv: 0, dead: 0, face: 0, st: 'idle', mats: [], fly: !!d.fly }, o);
+  e.g = grp(x, 0, z); d.make(e); e.g.scale.setScalar(e.size || 1); cur.enemies.push(e); return e;
+}
+function revive(e) { Object.assign(e, { alive: true, hp: e.maxHp, x: e.hx, z: e.hz, t: 1, hop: 0, kx: 0, kz: 0, stun: 0, iv: 0, st: 'idle' }); e.g.visible = true; e.g.rotation.z = 0; e.g.position.set(e.x, 0, e.z); }
+function damage(e, dmg, fx, fz, src) {
+  if (!e.alive || e.iv > 0) return false;
+  const d = ENEMY[e.type];
+  if (d.guard && d.guard(e, src)) { sfx.clink(); burst(e.x, 0.5, e.z, 0xffffff, 5, 1.5, 2); return false; }
+  e.hp -= dmg; e.flash = 0.14; e.iv = d.iv || 0; sfx.hit();
+  const dx = e.x - fx, dz = e.z - fz, l = Math.hypot(dx, dz) || 1, kb = d.kb === undefined ? 7 : d.kb; e.kx = dx / l * kb; e.kz = dz / l * kb;
+  if (d.hurt) d.hurt(e);
+  if (e.hp <= 0) {
+    e.alive = false; e.dead = 0; e.g.visible = false; sfx.pop();
+    burst(e.x, 0.3 + e.y, e.z, e.color, 14, 2.6, 3.4);
+    if (!e.noDrop) {
+      for (let i = 0, n = d.coins[0] + Math.floor(rnd() * (d.coins[1] - d.coins[0] + 1)); i < n; i++) drop('coin', e.x, 0.4, e.z);
+      if (rnd() < 0.25) drop('heart', e.x, 0.4, e.z);
+    }
+    if (d.die) d.die(e);
+  }
+  return true;
+}
+// 水泡
+const shots = [], bubbleGeo = Sph(0.14, 12, 10), bubbleMat = new T.MeshLambertMaterial({ color: 0x9fe6ff, emissive: 0x2a8fb8, transparent: true, opacity: 0.85 });
+function shoot(x, z, dx, dz, owner) {
+  const m = new T.Mesh(bubbleGeo, bubbleMat); cur.group.add(m);
+  shots.push({ m, x, z, y: heightAt(owner.x, owner.z), vx: dx * 4.6, vz: dz * 4.6, life: 3.2, friendly: false, owner }); sfx.spit();
+}
+// 头目
+let bossOn = false, king = null, shake = 0;
+function kingLand(e) {
+  sfx.thud(); shake = 0.35; burst(e.x, 0.15, e.z, 0xcfd6e6, 12, 3.2, 1.6);
+  e.lands = (e.lands || 0) + 1;
+  if (mode === 'play' && Math.hypot(P.x - e.x, P.z - e.z) < e.rad + 0.7) hurt(e.x, e.z, 2);
+  if (e.lands % 3 === 0) spawnMini(e, 1);
+}
+function spawnMini(e, n) {
+  for (let i = 0; i < n; i++) {
+    if (cur.enemies.filter(m => m.temp && m.alive).length >= 3) return;
+    const a = rnd() * 6.28, m = enemy('slime', clamp(e.x + Math.cos(a) * 1.4, 2.6, cur.W - 2.6), clamp(e.z + Math.sin(a) * 1.4, 2.6, cur.H - 3.6), { color: e.color, temp: true, noRespawn: true, noDrop: true });
+    m.hp = m.maxHp = 1; burst(m.x, 0.3, m.z, e.color, 6, 1.8, 2.4);
+  }
+}
+function bossDown() {
+  bossOn = false; state.boss = true; $('boss').classList.remove('on'); shake = 0.6; sfx.win();
+  for (const m of cur.enemies) if (m.temp && m.alive) { m.alive = false; m.g.visible = false; burst(m.x, 0.3, m.z, m.color, 8, 2, 2.6); }
+  mode = 'wait';
+  setTimeout(() => say([['', '噗噗冻大王化成了一滩清水……'], ['', '石室中央出现了一只宝箱！']]), 900);
 }
 function signAt(x, z, text) {
   const g = grp(x, heightAt(x, z), z);
@@ -600,10 +922,10 @@ function chestAt(x, z, key, open) {
   const lid = new T.Group(); lid.position.set(0, 0.34, -0.23); g.add(lid);
   mesh(Box(0.66, 0.18, 0.48), lam(0x8f531f), 0, 0.09, 0.23, lid);
   mesh(Box(0.13, 0.2, 0.5), lam(0xffd24a), 0, 0.09, 0.23, lid);
-  addCol({ x0: x - 0.32, z0: z - 0.23, x1: x + 0.32, z1: z + 0.23 });
-  const ch = { lid, key, t: 0 };
-  cur.acts.push({ o: { x, z }, label: '打开', on: () => !state[key], act: () => { state[key] = true; ch.t = 0.001; sfx.chest(); burst(x, y + 0.5, z, 0xffe28a, 10, 1.6, 3); setTimeout(open, 450); mode = 'wait'; } });
-  cur.chests.push(ch);
+  const col = addCol({ x0: x - 0.32, z0: z - 0.23, x1: x + 0.32, z1: z + 0.23 });
+  const ch = { lid, key, t: 0, g, col, cond: null };
+  cur.acts.push({ o: { x, z }, label: '打开', on: () => !state[key] && (!ch.cond || ch.cond()), act: () => { state[key] = true; ch.t = 0.001; sfx.chest(); burst(x, y + 0.5, z, 0xffe28a, 10, 1.6, 3); setTimeout(open, 450); mode = 'wait'; } });
+  cur.chests.push(ch); return ch;
 }
 const look = (x, z, label, text, reach) => cur.acts.push({ o: { x, z }, label: label || '查看', reach, act: typeof text === 'function' ? text : () => say([['', text]]) });
 
@@ -770,9 +1092,10 @@ function burst(x, y, z, color, n, spd, up) {
 }
 
 /* ───────────── 状态 ───────────── */
-const state = { sword: false, coins: 0, hp: 6, maxHp: 6, cut: [], pots: {}, chestA: false, chestB: false, chestC: false, chestD: false,
+const state = { sword: false, coins: 0, hp: 6, maxHp: 6, cut: [], pots: {}, chestA: false, chestB: false, chestC: false, chestD: false, chestE: false,
+  items: { shield: false, boomerang: false }, bread: 0, b: null, gate: false, boss: false,
   well: false, demo: false, started: false, map: 'world', x: START.x, z: START.z };
-let mode = 'title';      // title | play | dialog | wait | dead
+let mode = 'title';      // title | play | dialog | menu | wait | dead
 let time = 0;
 
 /* ═════════════ 世界地图 ═════════════ */
@@ -796,7 +1119,7 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
     else if (ch === 's') L.sand.push({ x, z, y: -0.5, color: alt ? 0xf6e6ac : 0xf1df9f });
     else if (ch === 'w' || ch === 'b') {
       L.bed.push({ x, z, y: -1.1, color: r >= 21 ? 0x2a8cc0 : 0x48a9d4 });
-      if (ch === 'w') { waterTiles.push({ x: c, z: r, y: -0.14 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 }); }
+      if (ch === 'w') { waterTiles.push({ x: c, z: r, y: -0.14 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1, low: true }); }
     } else if (ch === '^') {
       const s = m.stair[r * W + c], n = s.len * 4;
       for (let j = 0; j < 4; j++) {
@@ -809,7 +1132,7 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
         L.hiBed.push({ x, z, y: (PH - 0.6 - 1) / 2, color: 0x4a9fca });
         L.hiWater.push({ x, z, y: PH - 0.14, rx: -Math.PI / 2 });
         if (ch === 'W') {
-          waterTiles.push({ x: c, z: r, y: PH - 0.13 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
+          waterTiles.push({ x: c, z: r, y: PH - 0.13 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1, low: true });
           if (r + 1 < H && !HIGH.includes(GROUND[r + 1][c])) falls.push({ x, z: r + 1 });
         }
       } else {
@@ -933,16 +1256,17 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
   // 宝箱
   chestAt(6.5, 20.5, 'chestA', () => {
     state.sword = true; $('slot').classList.add('has');
-    getItem(makeSword(), [['', '得到了「木剑」！'], ['', '面前没有可以互动的东西时，\n按 A（空格）就会挥剑。\n挡路的灌木丛可以砍掉。']]);
+    getItem(makeSword(), [['', '得到了「木剑」！'], ['', '面前没有可以互动的东西时，\n按 A（空格）就会挥剑。\n挡路的灌木丛可以砍掉。'], ['', '按住 A 不放，等剑闪光再松开，\n可以转一圈使出回旋斩。']]);
   });
   chestAt(11.5, 1.5, 'chestB', () => { const s = new T.Mesh(starGeo, starMat); s.scale.setScalar(1.8); getItem(s, [['', '得到了 20 枚星贝！']], () => addCoins(20)); });
   chestAt(37.5, 9.5, 'chestD', () => { const s = new T.Mesh(starGeo, starMat); s.scale.setScalar(1.8); getItem(s, [['', '树丛后面藏着一只箱子。\n得到了 15 枚星贝！']], () => addCoins(15)); });
 
   // 村民
   const elder = npc('汐爷爷', 5.6, 11.3, { skin: 0xf2c9a0, hair: 0xf2f2ee, top: 0x7a5aa8, legs: 0x4b3a66, robe: true }, () =>
-    state.chestC ? ['哦？你身上多了一股海潮的气息……是找到心之贝了吧。', '洞里那扇石门，连我也没见它开过。\n总有一天，你会知道门后是什么。']
-    : state.demo ? ['你见到风见石了？晶石指着东边……那边是风铃林。', '林子北面的山壁上有个潮音洞。\n洞里很暗，可别逞强啊。']
-    : state.sword ? ['这把木剑挺适合你嘛！', '走到灌木丛跟前挥一挥，就能把它砍掉。\n桥在村子东边，沿着大路一直走。']
+    state.boss ? ['你身上有一股海潮的气息……是打败了洞里的大家伙吧。', '了不起。从今天起，你就是汐风村的小勇者了。']
+    : state.items.boomerang ? ['回旋贝？那可是老早以前岛民打鱼用的宝贝。', '够不着的东西，就扔它过去试试。\n洞里那扇石门，说不定也有办法。']
+    : state.demo ? ['你见到风见石了？晶石指着东边……那边是风铃林。', '林子北面的山壁上有个潮音洞。\n洞里很暗，可别逞强啊。', '沙滩上的泡泡螺会吐水泡，缩进壳里剑也砍不动。\n杂货铺的木盾能把水泡弹回去。']
+    : state.sword ? ['这把木剑挺适合你嘛！', '走到灌木丛跟前挥一挥，就能把它砍掉。\n桥在村子东边，沿着大路一直走。', '攒了星贝，就去杂货铺看看。\n阿贝那儿有面包，也有木盾。']
     : ['哟，你醒啦，小旅人。这里是汐风村，岛上唯一的村子。', '今早你被海浪冲上了岸。想去岛的东边看看？\n可惜桥头长满了灌木丛，过不去喽。', '对了，南边沙滩上也漂来一只箱子。\n里面说不定有用得上的东西，去瞧瞧吧。', '累了就进我家歇歇，门没锁。']);
   elder.mk(Sph(0.14, 12, 10), 0xf2f2ee, 0, -0.15, 0.15, elder.head).scale.set(1.15, 1, 0.6);
   elder.mk(Cyl(0.02, 0.02, 0.6, 6), 0x8a5a33, 0.3, 0.3, 0.1);
@@ -957,8 +1281,8 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
   { const rod = fisher.mk(Cyl(0.012, 0.02, 1.5, 6), 0x6b4423, 0.26, 0.75, 0.55); rod.rotation.x = 0.95;
     fisher.mk(Cyl(0.004, 0.004, 1.0, 4), 0xffffff, 0.26, 0.7, 1.16); fisher.fixedArm = true; }
   const painter = npc('画家青禾', 51.3, 15.3, { skin: 0xffdcc0, hair: 0x2f3f5a, top: 0xf7f2e6, legs: 0x4a6a8a }, () =>
-    state.chestC ? ['你从潮音洞回来了？脸色不错嘛。', '等我画完这棵树，也想进洞看看那扇石门。']
-    : ['嘘——我正在画这棵风铃树呢。', '风一吹，树上的贝壳就叮当作响。\n听说很久以前，岛民把心愿系在树枝上。', '往北穿过林子，山壁上有个潮音洞。\n涨潮的时候，洞里会传出歌声哦。'], { face: 0.9 });
+    state.boss ? ['洞里的歌声停了，风铃倒是响得更欢了。', '这幅画就送给村子吧。画名嘛……《起风的那天》。']
+    : ['嘘——我正在画这棵风铃树呢。', '风一吹，树上的贝壳就叮当作响。\n听说很久以前，岛民把心愿系在树枝上。', '往北穿过林子，山壁上有个潮音洞。\n小心林子里的滚滚栗，它冲过来的时候往旁边躲，\n等它撞晕了再打。'], { face: 0.9 });
   painter.mk(Sph(0.2, 12, 8), 0xd9483b, 0.05, 0.2, -0.02, painter.head).scale.y = 0.4;
   {
     const g = grp(51.95, 0, 14.75); g.rotation.y = -0.6;
@@ -971,8 +1295,10 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
     look(51.95, 14.75, '查看', '画布上是一棵还没画完的风铃树。');
   }
   critter(8.5, 10.2); critter(14.4, 15.6);
-  slime(26.5, 10.5, 0x57d6b0); slime(28.5, 14.5, 0xff8fb1); slime(25.5, 16.5, 0x57d6b0);
-  slime(41.5, 15.5, 0x57d6b0); slime(46.5, 16.5, 0xff8fb1); slime(35.5, 16.6, 0xffc857);
+  const sl = (x, z, color) => enemy('slime', x, z, { color });
+  sl(26.5, 10.5, 0x57d6b0); sl(28.5, 14.5, 0xff8fb1); sl(25.5, 16.5, 0x57d6b0); sl(46.5, 16.5, 0xff8fb1);
+  enemy('chestnut', 41.5, 15.5); enemy('chestnut', 35.5, 16.6);
+  enemy('snail', 42.5, 20.4); enemy('snail', 50.5, 19.9);
   m.area = () => P.y > 0.9 || P.z < 5 ? '风见丘' : P.z >= 18.8 ? (P.x >= 32 ? '贝壳滩' : '细浪滩') : P.x >= 32 ? '风铃林' : P.x >= 19 ? '东原野' : '汐风村';
 })();
 
@@ -1021,27 +1347,33 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
   { const b = mesh(Box(0.34, 0.2, 0.26), lam(0xe8a857), 4.5, 0.88, 3.0); b.castShadow = true; mesh(Box(0.34, 0.2, 0.26), lam(0xe8a857), 4.1, 0.88, 3.05); mesh(starGeo, starMat, 2.2, 0.82, 3.0).rotation.x = -Math.PI / 2; }
   barrel(1.45, 4.6); barrel(1.45, 5.4); crate(7.45, 5.4); crate(7.45, 4.75, 0.5); plant(7.5, 3.6);
   rug(4.5, 4.6, 2.2, 1.4, 0x57b85a, 0x8fd49a);
-  const shopTalk = () => [
-    ['阿贝', state.hp < state.maxHp ? '欢迎光临贝壳杂货铺！\n哎呀，你看起来有点累。' : '欢迎光临贝壳杂货铺！'],
-    ['阿贝', '刚出炉的蜂蜜面包，5 枚星贝一个，\n吃了体力全满。要来一个吗？', { choices: ['买一个（5 星贝）', '不用了'], pick: i => {
-      if (i === 1) return [['阿贝', '好嘞，随时再来。']];
-      if (state.coins < 5) return [['阿贝', '哎呀，星贝不够呢。\n砍砍灌木丛，说不定能找到一些。']];
-      addCoins(-5); state.hp = state.maxHp; setHearts(); sfx.heart();
-      return [['', '吃掉了蜂蜜面包，体力全满了！'], ['阿贝', '谢谢惠顾！']];
-    } }],
-  ];
+  const shopTalk = () => {
+    const goods = [['蜂蜜面包（5 星贝）', 'bread'], ...(state.items.shield ? [] : [['木盾（30 星贝）', 'shield']]), ['不用了', null]];
+    return [
+      ['阿贝', '欢迎光临贝壳杂货铺！\n面包可以带在身上，饿了再吃。'],
+      ['阿贝', '想要点什么？', { choices: goods.map(g => g[0]), pick: i => {
+        const id = goods[i][1], cost = id === 'shield' ? 30 : 5;
+        if (!id) return [['阿贝', '好嘞，随时再来。']];
+        if (id === 'bread' && state.bread >= 5) return [['阿贝', '你已经带了 5 个啦，吃完再来吧。']];
+        if (state.coins < cost) return [['阿贝', '哎呀，星贝不够呢。\n砍砍灌木丛、打打噗噗冻，就能攒到一些。']];
+        addCoins(-cost); give(id); sfx.coin();
+        if (id === 'shield') { dlg.done = () => getItem(makeShield(), [['', '得到了「木盾」！'], ['', '按住 B（K 键）举盾，能挡住正面的撞击。\n水泡碰到盾会被弹回去。']]); return [['阿贝', '结实的木盾，拿好喽！']]; }
+        return [['', '买了一个蜂蜜面包。（现在有 ' + state.bread + ' 个）\n按 B（K 键）吃掉，体力全满。'], ['阿贝', '谢谢惠顾！']];
+      } }],
+    ];
+  };
   const keeper = npc('阿贝', 4.5, 2.1, { skin: 0xe9b98c, hair: 0x3a5f8a, top: 0x57b85a, legs: 0x5a4a3a }, shopTalk);
   keeper.mk(Box(0.34, 0.32, 0.03), 0xfff6ea, 0, 0.36, 0.19);
   look(4.5, 3.25, '买东西', () => { keeper.face = 0; P.face = Math.PI; keeper.speak(); }, 1.0);
 })();
 
 /* ═════════════ 潮音洞 ═════════════ */
-(function buildCave() {
-  const m = makeMap('cave', { name: '潮音洞', ground: CAVE, obj: CAVE_OBJ, flat: true, bg: 0x0b0e16, hemi: [0x9fb4ff, 0x232838, 0.8], sunI: 0.55, lantern: true });
-  const W = m.W, H = m.H, wall = [], floor = [], bedI = [], pool = [], waterTiles = [];
-  const open = (c, r) => c >= 0 && r >= 0 && c < W && r < H && CAVE[r][c] !== '#';
+// 洞穴类地图的地面：岩壁、地板、水潭、出口的亮光
+function caveTiles() {
+  const m = cur, W = m.W, H = m.H, G = m.ground, wall = [], floor = [], bedI = [], pool = [], waterTiles = [];
+  const open = (c, r) => c >= 0 && r >= 0 && c < W && r < H && G[r][c] !== '#';
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-    const ch = CAVE[r][c], x = c + 0.5, z = r + 0.5;
+    const ch = G[r][c], x = c + 0.5, z = r + 0.5;
     if (ch === '#') {
       const v = 0.85 + rng() * 0.3, hgt = 0.8 + rng() * 0.3;
       wall.push({ x, z, y: hgt - 1, color: tmpC.setRGB(0.1 * v, 0.115 * v, 0.19 * v).getHex() });
@@ -1049,35 +1381,87 @@ const crystal = new T.Mesh(new T.OctahedronGeometry(0.2), lam(0x8ff3ff, { emissi
       if (near) addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
     } else if (ch === 'w') {
       bedI.push({ x, z, y: -1.1, color: 0x1f6f9a }); pool.push({ x, z, y: -0.12, rx: -Math.PI / 2 });
-      waterTiles.push({ x: c, z: r, y: -0.11 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1 });
-    } else floor.push({ x, z, y: -0.5, color: (c + r) % 2 ? 0xa9afc2 : 0x9da3b8 });
+      waterTiles.push({ x: c, z: r, y: -0.11 }); addCol({ x0: c, z0: r, x1: c + 1, z1: r + 1, low: true });
+    } else {
+      floor.push({ x, z, y: -0.5, color: (c + r) % 2 ? 0xa9afc2 : 0x9da3b8 });
+      if (ch === 'd') mesh(Box(1, 0.02, 1), new T.MeshBasicMaterial({ color: 0xfff3c4 }), x, 0.011, z).castShadow = false;
+    }
   }
   inst(Box(1, 2, 1), white(), wall);
   inst(box1, white(), floor, false);
   inst(box1, white(), bedI, false);
   inst(new T.PlaneGeometry(1, 1), new T.MeshLambertMaterial({ color: 0x4fd8ff, emissive: 0x1479a8, transparent: true, opacity: 0.8 }), pool, false, false);
-  waterFx(waterTiles, 10);
+  waterFx(waterTiles, 12);
   buildObjects();
-  for (const p of [[5.2, 3.2, 0x7fe9ff], [15.5, 3.4, 0xc9a8ff], [7.6, 12.6, 0x7fe9ff]]) { const l = new T.PointLight(p[2], 9, 8, 1.6); l.position.set(p[0], 1.0, p[1]); m.group.add(l); }
-  // 出口
-  mesh(Box(1, 0.02, 1), new T.MeshBasicMaterial({ color: 0xfff3c4 }), 10.5, 0.011, H - 0.5).castShadow = false;
+}
+(function buildCave() {
+  const m = makeMap('cave', { name: '潮音洞', ground: CAVE, obj: CAVE_OBJ, flat: true, bg: 0x0b0e16, hemi: [0x9fb4ff, 0x232838, 0.8], sunI: 0.55, lantern: true });
+  const H = m.H;
+  caveTiles();
+  for (const p of [[8.2, 3.2, 0x7fe9ff], [15.5, 3.4, 0xc9a8ff], [7.6, 12.6, 0x7fe9ff]]) { const l = new T.PointLight(p[2], 9, 8, 1.6); l.position.set(p[0], 1.0, p[1]); m.group.add(l); }
   m.warps.push({ test: (x, z) => z > H - 0.72, go: () => go('world', 44.5, 5.95, 0) });
+  // 水潭中央的机关晶石：走不过去，只能用回旋贝打
+  {
+    const x = 5.5, z = 4.5, mat = lam(0xffb35c, { emissive: 0x7a3a00 });
+    mesh(Cyl(0.3, 0.38, 0.7, 10), lam(0x8c97a6), x, 0.2, z);
+    const k = mesh(new T.OctahedronGeometry(0.2), mat, x, 0.85, z); k.scale.y = 1.5;
+    m.tick.push(dt => { k.rotation.y += dt * (state.gate ? 2.5 : 0.6); k.position.y = 0.85 + Math.sin(time * 2.2) * 0.04; mat.color.setHex(state.gate ? 0x8ff3ff : 0xffb35c); mat.emissive.setHex(state.gate ? 0x39c6de : 0x7a3a00); });
+    m.targets.push({ x, z, r: 0.55, hit() {
+      if (state.gate) return;
+      state.gate = true; sfx.item(); burst(x, 0.9, z, 0x8ff3ff, 18, 2.4, 3.4); shake = 0.3;
+      say([['', '晶石亮了起来！'], ['', '轰隆隆……\n北边的石门沉进了地里。']]);
+    } });
+    look(5.5, 6.05, '查看', () => say([['', state.gate ? '水潭中央的晶石发着蓝光。' : '水潭中央的石柱上嵌着一颗暗淡的晶石。\n手够不着……要是有能扔过去的东西就好了。']]), 0.95);
+  }
   // 石门
   {
-    const x = 6.5, g = grp(x, 0, 2.0);
-    mesh(Box(1.5, 1.5, 0.2), lam(0x8c97a6), 0, 0.75, 0, g);
-    mesh(Box(0.04, 1.4, 0.22), lam(0x4a5068), 0, 0.72, 0.01, g);
-    const s = mesh(starGeo, lam(0x39c6de, { emissive: 0x1b8fa8 }), 0, 0.95, 0.11, g); s.scale.setScalar(1.7);
-    m.tick.push(() => s.material.emissive.setHex(Math.sin(time * 2) > 0 ? 0x1b8fa8 : 0x167892));
-    addCol({ x0: x - 0.75, z0: 1.9, x1: x + 0.75, z1: 2.12 });
-    look(x, 2.1, '查看', '一扇紧闭的石门。\n门上有个贝壳形状的凹槽，隐隐发着光。\n……现在还打不开。', 1.0);
+    const x = 6.5, g = grp(x, 0, 2.0), stone = lam(0x8c97a6);
+    mesh(Box(1.3, 1.4, 0.06), new T.MeshBasicMaterial({ color: 0x05070c }), x, 0.7, 2.005).castShadow = false;
+    for (const sx of [-0.78, 0.78]) mesh(Box(0.22, 1.6, 0.26), stone, x + sx, 0.8, 2.08);
+    mesh(Box(1.8, 0.22, 0.28), stone, x, 1.62, 2.08);
+    mesh(Box(1.4, 1.5, 0.16), lam(0x7b8698), 0, 0.75, 0.05, g);
+    mesh(Box(0.04, 1.4, 0.18), lam(0x4a5068), 0, 0.72, 0.06, g);
+    const s = mesh(starGeo, lam(0x39c6de, { emissive: 0x1b8fa8 }), 0, 0.95, 0.14, g); s.scale.setScalar(1.7);
+    const col = addCol({ x0: x - 0.7, z0: 1.9, x1: x + 0.7, z1: 2.16 });
+    m.tick.push(dt => { const ty = state.gate ? -1.7 : 0; g.position.y += (ty - g.position.y) * Math.min(1, dt * 2.5); col.on = !state.gate; s.material.emissive.setHex(Math.sin(time * 2) > 0 ? 0x1b8fa8 : 0x167892); });
+    m.acts.push({ o: { x, z: 2.1 }, label: '查看', reach: 1.0, on: () => !state.gate, act: () => say([['', '一扇紧闭的石门。\n门上有个贝壳形状的凹槽，隐隐发着光。\n……推不动。附近也许有机关。']]) });
+    const enter = () => go('boss', 6.5, 9.3, Math.PI);
+    m.warps.push({ test: (px, pz, mx, mz) => state.gate && Math.abs(px - x) < 0.5 && pz < 2.45 && mz < -0.3, go: enter });
+    m.acts.push({ o: { x, z: 2.05 }, label: '进去', reach: 0.9, on: () => state.gate, act: enter });
   }
-  look(6.0, 6.0, '查看', '水潭深处传来嗡嗡的回声，\n像是有人在很远的地方唱歌。', 0.95);
   chestAt(17.5, 2.6, 'chestC', () => {
-    const hrt = new T.Mesh(heartGeo, heartMat); hrt.scale.setScalar(2);
-    getItem(hrt, [['', '得到了「心之贝」！\n体力上限增加了一颗心。'], ['', '洞穴深处似乎传来了轻轻的歌声……']], () => { state.maxHp += 2; state.hp = state.maxHp; buildHearts(); });
+    give('boomerang');
+    getItem(makeBoomerang(), [['', '得到了「回旋贝」！'], ['', '按 B（K 键）朝面前扔出去，它会自己飞回来。\n能打到够不着的敌人和机关，还能把掉落物带回来。']]);
   });
-  slime(7.3, 9.4, 0xb48cff); slime(14.5, 5.6, 0xb48cff); slime(13.5, 11.5, 0x7fe9ff);
+  enemy('bat', 7.5, 9.3); enemy('bat', 14.5, 6.6); enemy('bat', 8.2, 6.5);
+  enemy('slime', 13.5, 11.5, { color: 0xb48cff }); enemy('snail', 19.4, 5.6);
+})();
+
+/* ═════════════ 潮音洞深处（头目） ═════════════ */
+(function buildBoss() {
+  const m = makeMap('boss', { name: '潮音洞・深处', ground: BOSS, obj: BOSS_OBJ, flat: true, zoom: 0.92, bg: 0x0b0e16, hemi: [0x9fb4ff, 0x232838, 0.95], sunI: 0.6, lantern: true });
+  const H = m.H;
+  caveTiles();
+  for (const p of [[3.5, 3.5, 0x7fe9ff], [9.5, 6.5, 0xc9a8ff]]) { const l = new T.PointLight(p[2], 9, 9, 1.6); l.position.set(p[0], 1.2, p[1]); m.group.add(l); }
+  // 出口：头目还在的时候被水幕封住
+  const bar = addCol({ x0: 6, z0: H - 1.15, x1: 7, z1: H });
+  const veil = mesh(Box(1, 1.3, 0.2), new T.MeshLambertMaterial({ color: 0x4fd8ff, emissive: 0x1479a8, transparent: true, opacity: 0.6 }), 6.5, 0.65, H - 1.05); veil.castShadow = false;
+  m.warps.push({ test: (x, z) => state.boss && z > H - 0.72, go: () => go('cave', 6.5, 2.9, 0) });
+  king = enemy('king', 6.5, 3.6);
+  const ch = chestAt(6.5, 4.6, 'chestE', () => {
+    const hrt = new T.Mesh(heartGeo, heartMat); hrt.scale.setScalar(2);
+    getItem(hrt, [['', '得到了「心之贝」！\n体力上限增加了一颗心。'], ['', '洞里的歌声停了。\n远处，好像有风吹了起来……'], ['', '试玩版的冒险到这里告一段落，感谢游玩！\n岛上还可以继续逛逛。']], () => { state.maxHp += 2; state.hp = state.maxHp; buildHearts(); });
+  });
+  ch.cond = () => state.boss;
+  m.tick.push(() => { bar.on = veil.visible = !state.boss; ch.g.visible = ch.col.on = state.boss; veil.material.opacity = 0.5 + Math.sin(time * 4) * 0.12; });
+  m.onEnter = () => {
+    for (const e of m.enemies) if (e.temp) m.group.remove(e.g);
+    m.enemies = m.enemies.filter(e => !e.temp);
+    bossOn = false; $('boss').classList.remove('on');
+    if (state.boss) { king.alive = false; king.g.visible = false; return; }
+    revive(king); Object.assign(king, { raged: false, lands: 0, color: 0x57d6b0, t: 1.2, face: 0 }); king.mats[0].color.setHex(king.color); king.g.rotation.y = 0;
+    say([['', '洞穴深处是一间圆形的石室。'], ['', '地上的水洼咕嘟咕嘟地鼓了起来……\n是噗噗冻大王！']], () => { $('area').classList.remove('on'); bossOn = true; drawBoss(); $('boss').classList.add('on'); sfx.thud(); shake = 0.3; });
+  };
 })();
 cur = maps.world; cur.group.visible = true;
 
@@ -1089,6 +1473,53 @@ function buildHearts() {
 }
 function setHearts() { document.querySelectorAll('.heart .fill').forEach((f, i) => { f.style.width = clamp(state.hp - i * 2, 0, 2) * 50 + '%'; }); }
 function addCoins(n) { state.coins += n; $('coinN').textContent = state.coins; }
+
+const svg = body => '<svg viewBox="0 0 32 32">' + body + '</svg>';
+const ICON = {
+  sword: svg('<path d="M25 3l4 4-13 13-4-4z" fill="#e8c98f" stroke="#17404d" stroke-width="2" stroke-linejoin="round"/><path d="M8 15l9 9" stroke="#8b5a2b" stroke-width="4" stroke-linecap="round"/><path d="M11 21l-6 6" stroke="#17404d" stroke-width="4.5" stroke-linecap="round"/>'),
+  shield: svg('<circle cx="16" cy="16" r="12" fill="#c59a62" stroke="#17404d" stroke-width="2"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="#8b5a2b" stroke-width="2"/><circle cx="16" cy="16" r="3.2" fill="#ffd24a" stroke="#17404d" stroke-width="1.6"/>'),
+  boomerang: svg('<path d="M5 26C4 12 14 3 28 5c-8 3-12 8-12 14 0 3-6 8-11 7z" fill="#fff3c4" stroke="#17404d" stroke-width="2" stroke-linejoin="round"/><path d="M10 21c1-6 5-10 10-12" fill="none" stroke="#e0b24a" stroke-width="2" stroke-linecap="round"/>'),
+  bread: svg('<ellipse cx="16" cy="18" rx="12.5" ry="8" fill="#e8a857" stroke="#17404d" stroke-width="2"/><path d="M9.5 15l2 5M15.5 13.5l1.5 5.5M21.5 15l1 4.5" stroke="#b9773a" stroke-width="2" stroke-linecap="round"/>'),
+};
+const ITEMS = {
+  shield: { name: '木盾', desc: '按住 B 举盾。能挡住正面来的撞击和水泡，水泡还会被弹回去。举盾时走得慢。' },
+  boomerang: { name: '回旋贝', desc: '按 B 朝面前扔出去，会自己飞回来。能打晕远处的敌人、敲响够不着的机关，还能把掉落物带回来。' },
+  bread: { name: '蜂蜜面包', desc: '按 B 吃掉一个，体力全满。最多带 5 个，在杂货铺买。' },
+};
+const ORDER = ['shield', 'boomerang', 'bread'];
+const owned = id => id === 'bread' ? state.bread > 0 : !!state.items[id];
+function updateSlots() {
+  $('slot').classList.toggle('has', state.sword);
+  if (!state.b || !owned(state.b)) state.b = ORDER.find(owned) || null;
+  $('slotB').classList.toggle('has', !!state.b);
+  $('slotBi').innerHTML = state.b ? ICON[state.b] + (state.b === 'bread' ? '<b>' + state.bread + '</b>' : '') : '';
+}
+function give(id) { if (id === 'bread') state.bread++; else state.items[id] = true; if (!state.b || !owned(state.b)) state.b = id; updateSlots(); }
+let toastTimer = 0;
+function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 1700); }
+function drawBoss() { $('bossHp').style.width = clamp(king.hp / king.maxHp, 0, 1) * 100 + '%'; }
+// 道具栏
+let bagCur = 0;
+function drawBag() {
+  const cards = ['<div class="card fixed' + (state.sword ? '' : ' none') + '">' + (state.sword ? ICON.sword + '<span>木剑</span><em>A</em>' : '<span>？</span>') + '</div>'];
+  ORDER.forEach((id, i) => {
+    const o = owned(id);
+    cards.push('<button type="button" class="card' + (i === bagCur ? ' sel' : '') + (o ? '' : ' none') + '" data-i="' + i + '">' +
+      (o ? ICON[id] + '<span>' + ITEMS[id].name + (id === 'bread' ? ' ×' + state.bread : '') + '</span>' + (state.b === id ? '<em>B</em>' : '') : '<span>？</span>') + '</button>');
+  });
+  $('bagGrid').innerHTML = cards.join('');
+  const id = ORDER[bagCur]; $('bagDesc').textContent = owned(id) ? ITEMS[id].desc : '还没有得到这件道具。';
+}
+function openBag() {
+  if (mode !== 'play') return;
+  mode = 'menu'; keys.up = keys.down = keys.left = keys.right = false;
+  bagCur = Math.max(0, ORDER.indexOf(state.b)); drawBag(); $('bag').classList.add('on'); sfx.talk();
+}
+function closeBag() { if (mode !== 'menu') return; mode = 'play'; $('bag').classList.remove('on'); }
+function equip(i) { bagCur = i; const id = ORDER[i]; if (owned(id)) { state.b = id; updateSlots(); sfx.coin(); } drawBag(); }
+$('bagGrid').addEventListener('pointerdown', e => { const b = e.target.closest('button.card'); if (!b) return; e.preventDefault(); audioInit(); equip(+b.dataset.i); });
+$('bagClose').addEventListener('click', () => { closeBag(); $('bagClose').blur(); });
+$('bagBtn').addEventListener('click', () => { audioInit(); if (mode === 'menu') closeBag(); else openBag(); $('bagBtn').blur(); });
 
 const dlg = { lines: [], i: 0, n: 0, text: '', active: false, done: null, opt: null, sel: 0 };
 function say(lines, done) { dlg.lines = lines.slice(); dlg.i = 0; dlg.done = done || null; dlg.active = true; mode = 'dialog'; document.body.classList.add('dlg'); showLine(); }
@@ -1130,19 +1561,21 @@ function showArea(n) { areaName = n; $('area').textContent = n; $('area').classL
 /* ───────────── 切换地图 ───────────── */
 let warpArmed = true;
 function enterMap(id, x, z, face) {
-  for (const d of drops) d.m.parent.remove(d.m); drops.length = 0;
-  for (const p of parts) p.m.parent.remove(p.m); parts.length = 0;
+  for (const list of [drops, parts, shots]) { for (const d of list) d.m.parent.remove(d.m); list.length = 0; }
+  boom.on = false; boom.m.visible = false; bossOn = false; $('boss').classList.remove('on');
   cur.group.visible = false; cur = maps[id] || maps.world; cur.group.visible = true; state.map = cur.id;
+  for (const e of cur.enemies) if (!e.alive && !e.noRespawn) revive(e);
   scene.background.setHex(cur.bg); hemi.color.setHex(cur.hemi[0]); hemi.groundColor.setHex(cur.hemi[1]); hemi.intensity = cur.hemi[2];
   sun.intensity = cur.sunI; lantern.visible = cur.lantern;
-  P.x = x; P.z = z; P.y = heightAt(x, z); P.face = P.rot = face; P.kx = P.kz = 0; P.swing = 0; swordPivot.visible = false; arcMat.opacity = 0;
+  Object.assign(P, { x, z, y: heightAt(x, z), face, rot: face, kx: 0, kz: 0, swing: 0, spin: 0, charge: 0, arm: false });
+  arcMat.opacity = ringMat.opacity = 0;
   P.g.position.set(P.x, P.y, P.z); P.g.rotation.y = P.rot;
   camT.set(P.x, P.y, P.z); warpArmed = false;
 }
 function go(id, x, z, face) {
   if (mode !== 'play') return;
   mode = 'wait'; sfx.door(); $('fade').classList.add('on');
-  setTimeout(() => { enterMap(id, x, z, face); $('fade').classList.remove('on'); mode = 'play'; }, 330);
+  setTimeout(() => { enterMap(id, x, z, face); $('fade').classList.remove('on'); mode = 'play'; if (cur.onEnter) cur.onEnter(); }, 330);
 }
 
 /* ───────────── 声音 ───────────── */
@@ -1181,24 +1614,40 @@ const sfx = {
   pop: () => tone(700, 0.1, 'triangle', 0.07, 0, 1400),
   door: () => { tone(220, 0.09, 'triangle', 0.08); tone(165, 0.14, 'triangle', 0.08, 0.09); },
   chime: () => [1568, 2093, 1760, 2349, 1976].forEach((f, i) => tone(f, 0.5, 'sine', 0.05, i * 0.16)),
+  clink: () => { tone(1900, 0.05, 'square', 0.04); tone(2500, 0.09, 'square', 0.03, 0.04); },
+  spit: () => tone(420, 0.12, 'sine', 0.07, 0, 900),
+  thud: () => { noise(0.18, 0.12); tone(90, 0.25, 'sine', 0.12, 0, 50); },
+  ready: () => tone(1100, 0.16, 'triangle', 0.07, 0, 2200),
+  spin: () => { tone(700, 0.3, 'sawtooth', 0.045, 0, 200); noise(0.2, 0.04); },
+  toss: () => tone(900, 0.18, 'triangle', 0.06, 0, 420),
+  eat: () => { tone(500, 0.07, 'square', 0.04); tone(650, 0.07, 'square', 0.04, 0.09); tone(880, 0.16, 'triangle', 0.07, 0.18); },
+  dash: () => tone(180, 0.25, 'sawtooth', 0.05, 0, 520),
+  bat: () => { tone(2600, 0.04, 'square', 0.02); tone(3000, 0.05, 'square', 0.02, 0.06); },
+  win: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, i === 6 ? 0.7 : 0.13, 'square', 0.045, i * 0.12)),
 };
 $('snd').addEventListener('click', () => { muted = !muted; $('snd').classList.toggle('off', muted); audioInit(); $('snd').blur(); });
 
 /* ───────────── 输入 ───────────── */
 const keys = { up: false, down: false, left: false, right: false };
 const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-const ACTION = ['Space', 'Enter', 'KeyJ', 'KeyZ', 'KeyX', 'KeyK'];
+const ACTION = ['Space', 'Enter', 'KeyJ', 'KeyZ'], ITEMKEY = ['KeyK', 'KeyX', 'ShiftLeft', 'ShiftRight'], MENUKEY = ['KeyI', 'Tab', 'KeyE'];
+let aHeld = false, bHeld = false;
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
   if (k) {
     e.preventDefault();
-    if (dlg.opt) { if (!e.repeat) moveChoice(k === 'up' || k === 'left' ? -1 : 1); return; }
+    const d = k === 'up' || k === 'left' ? -1 : 1;
+    if (dlg.opt) { if (!e.repeat) moveChoice(d); return; }
+    if (mode === 'menu') { if (!e.repeat) { bagCur = (bagCur + d + ORDER.length) % ORDER.length; drawBag(); sfx.blip(); } return; }
     keys[k] = true; if (mode === 'title' && !e.repeat) startGame();
-  } else if (ACTION.includes(e.code)) { e.preventDefault(); if (!e.repeat && document.activeElement !== $('snd')) onAction(); }
+  } else if (ACTION.includes(e.code)) { e.preventDefault(); if (!e.repeat && document.activeElement !== $('snd')) { aHeld = true; onAction(); } }
+  else if (ITEMKEY.includes(e.code)) { e.preventDefault(); if (!e.repeat) { bHeld = true; onItem(); } }
+  else if (MENUKEY.includes(e.code)) { e.preventDefault(); if (!e.repeat) { if (mode === 'menu') closeBag(); else openBag(); } }
+  else if (e.code === 'Escape') closeBag();
 });
-addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
-addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = false; });
+addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; else if (ACTION.includes(e.code)) aHeld = false; else if (ITEMKEY.includes(e.code)) bHeld = false; });
+addEventListener('blur', () => { keys.up = keys.down = keys.left = keys.right = aHeld = bHeld = false; });
 function setTouch() { document.body.classList.add('touch'); $('pkey').textContent = 'A'; }
 if (matchMedia('(pointer: coarse)').matches) setTouch();
 canvas.addEventListener('pointerdown', e => {
@@ -1218,7 +1667,9 @@ addEventListener('pointermove', e => {
 });
 const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; $('joyknob').style.transform = ''; const j = $('joy'); j.style.left = j.style.top = j.style.bottom = ''; };
 addEventListener('pointerup', joyEnd); addEventListener('pointercancel', joyEnd);
-$('abtn').addEventListener('pointerdown', e => { e.preventDefault(); onAction(); });
+const holdBtn = (el, down, up) => { el.addEventListener('pointerdown', e => { e.preventDefault(); down(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, up); };
+holdBtn($('abtn'), () => { aHeld = true; onAction(); }, () => { aHeld = false; });
+holdBtn($('bbtn'), () => { bHeld = true; onItem(); }, () => { bHeld = false; });
 $('dialog').addEventListener('pointerdown', e => { e.preventDefault(); if (!dlg.opt) onAction(); });
 $('start').addEventListener('click', () => startGame());
 
@@ -1243,11 +1694,29 @@ function findTarget() {
 function onAction() {
   audioInit();
   if (mode === 'title') { startGame(); return; }
+  if (mode === 'menu') { equip(bagCur); closeBag(); return; }
   if (dlg.active) { advance(); return; }
   if (mode !== 'play') return;
   const t = findTarget();
   if (t) { t.act(); return; }
-  if (state.sword && P.swing <= 0) { P.swing = SWING; P.hit = false; sfx.swing(); }
+  if (state.sword && P.swing <= 0 && P.spin <= 0 && !P.guard) { P.swing = SWING; P.hit = false; P.arm = true; P.charge = 0; sfx.swing(); }
+}
+// B 键：用装在 B 上的道具（盾是按住生效，这里只管扔和吃）
+function onItem() {
+  audioInit();
+  if (mode !== 'play' || P.hold) return;
+  const b = state.b;
+  if (!b || !owned(b)) { toast('还没有能装在 B 键上的道具'); return; }
+  if (b === 'boomerang') {
+    if (boom.on || P.swing > 0 || P.spin > 0) return;
+    const fx = Math.sin(P.face), fz = Math.cos(P.face);
+    Object.assign(boom, { on: true, back: false, dist: 0, hit: new Set(), x: P.x + fx * 0.4, z: P.z + fz * 0.4, y: P.y, vx: fx * 9.5, vz: fz * 9.5 });
+    boom.m.visible = true; P.toss = 0.22; sfx.toss();
+  } else if (b === 'bread') {
+    if (state.hp >= state.maxHp) { toast('现在还不饿'); return; }
+    state.bread--; state.hp = state.maxHp; setHearts(); sfx.eat(); burst(P.x, P.y + 0.9, P.z, 0xff8fb1, 8, 1.2, 2.4);
+    toast('吃掉了蜂蜜面包，体力全满'); updateSlots();
+  }
 }
 
 /* ───────────── 更新 ───────────── */
@@ -1259,24 +1728,22 @@ function killBush(b, quiet) {
   sfx.cut(); burst(b.x, heightAt(b.x, b.z) + 0.35, b.z, 0x57b85a, 12, 2.4, 3.2);
   const k = rnd(); if (k < 0.55) drop('coin', b.x, 0.4, b.z); else if (k < 0.72) drop('heart', b.x, 0.4, b.z);
 }
-function swordHit() {
+function swordHit(dmg, all) {
   const fx = Math.sin(P.face), fz = Math.cos(P.face);
-  const inArc = (x, z, reach) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < reach && (d < 0.5 || (dx * fx + dz * fz) / d > 0.2); };
-  for (const b of cur.bushes) if (b.alive && inArc(b.x, b.z, 1.3) && Math.abs(heightAt(b.x, b.z) - P.y) < 0.8) killBush(b);
-  for (const s of cur.slimes) if (s.alive && inArc(s.x, s.z, 1.4)) {
-    s.hp--; s.flash = 0.14; sfx.hit();
-    const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1; s.kx = dx / d * 7; s.kz = dz / d * 7;
-    if (s.hp <= 0) {
-      s.alive = false; s.dead = 0; s.g.visible = false; sfx.pop();
-      burst(s.x, 0.3, s.z, s.mat.color.getHex(), 14, 2.6, 3.4);
-      for (let i = 0, n = 1 + Math.floor(rnd() * 3); i < n; i++) drop('coin', s.x, 0.4, s.z);
-    }
-  }
+  const inArc = (x, z, reach) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < reach && (all || d < 0.5 || (dx * fx + dz * fz) / d > 0.2); };
+  for (const b of cur.bushes) if (b.alive && inArc(b.x, b.z, all ? 1.5 : 1.3) && Math.abs(heightAt(b.x, b.z) - P.y) < 0.8) killBush(b);
+  for (const e of cur.enemies) if (e.alive && inArc(e.x, e.z, (all ? 1.6 : 1.12) + e.rad)) damage(e, dmg || 1, P.x, P.z, 'sword');
 }
-function hurt(fromX, fromZ) {
-  if (P.inv > 0 || mode !== 'play') return;
-  state.hp--; setHearts(); P.inv = 1.3; sfx.hurt();
-  const dx = P.x - fromX, dz = P.z - fromZ, d = Math.hypot(dx, dz) || 1; P.kx = dx / d * 7; P.kz = dz / d * 7;
+// 玩家挨打。返回 'hit'（受伤）、'block'（被盾挡下）或 'none'（无敌中）
+function hurt(fromX, fromZ, dmg) {
+  if (P.inv > 0 || P.guardCd > 0 || mode !== 'play') return 'none';
+  const dx = P.x - fromX, dz = P.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  if (P.guard && (-dx * Math.sin(P.face) - dz * Math.cos(P.face)) / d > 0.2) {
+    sfx.clink(); burst(P.x + Math.sin(P.face) * 0.4, P.y + 0.5, P.z + Math.cos(P.face) * 0.4, 0xfff3c4, 5, 1.6, 2);
+    P.kx = dx / d * 3; P.kz = dz / d * 3; P.guardCd = 0.25; return 'block';
+  }
+  state.hp = Math.max(0, state.hp - (dmg || 1)); setHearts(); P.inv = 1.3; sfx.hurt();
+  P.kx = dx / d * 7; P.kz = dz / d * 7;
   if (state.hp <= 0) {
     mode = 'dead'; $('fade').classList.add('on');
     setTimeout(() => {
@@ -1285,19 +1752,24 @@ function hurt(fromX, fromZ) {
       say([['', '……你在村口醒了过来。\n是汐爷爷把你背回来的。']]);
     }, 1100);
   }
+  return 'hit';
 }
+const CHARGE = 0.75, SPIN = 0.38;
 function updatePlayer(dt) {
   let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + joy.x, mz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0) + joy.y;
   const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
-  const moving = mode === 'play' && len > 0.15;
+  const play = mode === 'play', moving = play && len > 0.15;
+  P.guard = play && bHeld && state.b === 'shield' && owned('shield') && P.swing <= 0 && P.spin <= 0 && !P.hold;
+  if (P.guardCd > 0) P.guardCd -= dt;
   if (moving) {
-    P.face = Math.atan2(mx, mz);
-    const sp = P.swing > 0 ? 1.3 : 3.7;
+    if (!P.guard && P.spin <= 0) P.face = Math.atan2(mx, mz);        // 举盾时保持朝向，横着走
+    const sp = P.spin > 0 ? 0.8 : P.swing > 0 ? 1.3 : P.guard ? 1.9 : P.charge > 0.25 ? 2.4 : 3.7;
     moveBody(P, mx * sp * dt, mz * sp * dt, PR);
     P.phase += dt * 11 * Math.min(1, len);
   }
   if (Math.abs(P.kx) + Math.abs(P.kz) > 0.05) { moveBody(P, P.kx * dt, P.kz * dt, PR); const k = Math.exp(-9 * dt); P.kx *= k; P.kz *= k; }
-  for (const list of [cur.npcs, cur.critters]) for (const o of list) {
+  for (const list of [cur.npcs, cur.critters, cur.enemies]) for (const o of list) {
+    if (list === cur.enemies && !(o.alive && ENEMY[o.type].solid)) continue;
     const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz), min = PR + o.rad;
     if (d < min && d > 1e-4 && Math.abs(heightAt(o.x, o.z) - P.y) < 0.8) moveBody(P, dx / d * (min - d), dz / d * (min - d), PR);
   }
@@ -1306,17 +1778,34 @@ function updatePlayer(dt) {
   P.rot = turn(P.rot, P.face, Math.min(1, dt * 18));
   P.g.position.set(P.x, P.y, P.z); P.g.rotation.y = P.rot;
   pose(P, P.walk, P.phase, time);
+  // 挥剑
   if (P.swing > 0) {
     P.swing -= dt; const t = clamp(1 - P.swing / SWING, 0, 1), e = 1 - (1 - t) * (1 - t);
-    swordPivot.visible = true; swordPivot.rotation.y = -1.35 + 2.7 * e; arcMat.opacity = Math.sin(Math.PI * t) * 0.5;
+    swordPivot.rotation.y = -1.35 + 2.7 * e; arcMat.opacity = Math.sin(Math.PI * t) * 0.5;
     P.armL.rotation.x = -1.5;
-    if (!P.hit && t > 0.3) { P.hit = true; swordHit(); }
-    if (P.swing <= 0) { swordPivot.visible = false; arcMat.opacity = 0; }
+    if (!P.hit && t > 0.3) { P.hit = true; swordHit(1, false); }
+    if (P.swing <= 0) arcMat.opacity = 0;
   }
+  // 按住 A 蓄力，松开放出回旋斩
+  if (P.arm) {
+    if (!aHeld || !play) { if (play && P.charge >= CHARGE && P.swing <= 0) { P.spin = SPIN; P.hit = false; sfx.spin(); } P.arm = false; P.charge = 0; }
+    else if (P.swing <= 0 && P.spin <= 0) { const b = P.charge; P.charge += dt; if (b < CHARGE && P.charge >= CHARGE) { sfx.ready(); burst(P.x, P.y + 0.7, P.z, 0xfff3c4, 8, 1.6, 2.2); } }
+  }
+  if (P.spin > 0) {
+    P.spin -= dt; const t = clamp(1 - P.spin / SPIN, 0, 1);
+    swordPivot.rotation.y = 1.35; P.g.rotation.y = P.rot + t * Math.PI * 2; ringMat.opacity = Math.sin(Math.PI * t) * 0.5; P.armL.rotation.x = -1.5;
+    if (!P.hit && t > 0.3) { P.hit = true; swordHit(2, true); }
+    if (P.spin <= 0) ringMat.opacity = 0;
+  } else if (P.swing <= 0 && P.charge > 0.25) {
+    swordPivot.rotation.y = 1.35 + (P.charge >= CHARGE ? Math.sin(time * 45) * 0.08 : 0); P.armL.rotation.x = -1.3;
+  }
+  swordPivot.visible = P.swing > 0 || P.spin > 0 || P.charge > 0.25;
+  shieldG.visible = P.guard; if (P.guard) { P.armR.rotation.x = -1.3; P.armL.rotation.x = -1.0; }
+  if (P.toss > 0) { P.toss -= dt; P.armR.rotation.x = -2.2; }
   if (P.hold) { P.armL.rotation.x = P.armR.rotation.x = -3.0; P.hold.rotation.y = -P.rot + time * 1.5; P.hold.position.y = 1.42 + Math.sin(time * 3) * 0.03; }
   if (P.inv > 0) { P.inv -= dt; P.g.visible = P.inv <= 0 || Math.floor(P.inv * 14) % 2 === 0; }
   state.x = P.x; state.z = P.z;
-  if (mode === 'play') {
+  if (play) {
     const w = cur.warps.find(w => w.test(P.x, P.z, mx, mz));
     if (!w) warpArmed = true; else if (warpArmed) w.go();
     const a = areaOf(); if (a !== areaName) showArea(a);
@@ -1364,38 +1853,77 @@ function updateNpcs(dt) {
     c.g.position.x = c.x; c.g.position.z = c.z; c.g.rotation.y = c.rot;
   }
 }
-function updateSlimes(dt) {
-  for (const s of cur.slimes) {
-    if (!s.alive) {
-      s.dead += dt;
-      if (s.dead > 40 && Math.hypot(P.x - s.hx, P.z - s.hz) > 9) { s.alive = true; s.hp = 2; s.x = s.hx; s.z = s.hz; s.g.visible = true; s.t = 1; s.kx = s.kz = 0; }
+function updateEnemies(dt) {
+  const playing = mode === 'play';
+  for (const e of cur.enemies) {
+    const d = ENEMY[e.type];
+    if (!e.alive) {
+      if (!e.noRespawn) { e.dead += dt; if (e.dead > 40 && Math.hypot(P.x - e.hx, P.z - e.hz) > 9) revive(e); }
       continue;
     }
-    const playing = mode === 'play';
-    if (Math.abs(s.kx) + Math.abs(s.kz) > 0.05) { moveBody(s, s.kx * dt, s.kz * dt, 0.28); const k = Math.exp(-8 * dt); s.kx *= k; s.kz *= k; }
-    let sq = 1, y = 0;
-    if (s.hop > 0) {
-      s.hop -= dt; const t = clamp(1 - s.hop / 0.45, 0, 1);
-      if (playing) moveBody(s, s.dx * dt, s.dz * dt, 0.28);
-      y = Math.sin(t * Math.PI) * 0.4; sq = 1 + Math.sin(t * Math.PI) * 0.22;
-    } else if (playing) {
-      s.t -= dt; if (s.t < 0.22) sq = 0.72 + s.t;
-      if (s.t <= 0) {
-        s.t = 0.75 + rnd() * 0.7; s.hop = 0.45;
-        const dp = Math.hypot(P.x - s.x, P.z - s.z), dh = Math.hypot(s.hx - s.x, s.hz - s.z);
-        let a;
-        if (dh > 5) a = Math.atan2(s.hz - s.z, s.hx - s.x);
-        else if (dp < 5 && P.y < 0.5) a = Math.atan2(P.z - s.z, P.x - s.x);
-        else a = rnd() * 6.28;
-        s.dx = Math.cos(a) * 2.3; s.dz = Math.sin(a) * 2.3; s.face = Math.atan2(s.dx, s.dz);
+    if (e.flash > 0) e.flash -= dt;
+    if (e.iv > 0) e.iv -= dt;
+    const fl = e.flash > 0 ? 0x999999 : 0x000000; for (const m of e.mats) m.emissive.setHex(fl);
+    if (!e.fly && Math.abs(e.kx) + Math.abs(e.kz) > 0.05) { moveBody(e, e.kx * dt, e.kz * dt, e.rad); const k = Math.exp(-8 * dt); e.kx *= k; e.kz *= k; }
+    if (e.stun > 0) {                       // 晕着：原地摇晃，不动也不伤人
+      if (playing) e.stun -= dt;
+      if (d.stunned) d.stunned(e);
+      e.y = 0; e.g.position.set(e.x, e.fly ? 0.25 : 0, e.z); e.g.rotation.z = e.stun > 0 ? Math.sin(time * 24) * 0.14 : 0;
+      continue;
+    }
+    d.ai(e, dt, playing);
+    if (playing && e.dmg && e.y < 0.75 && Math.abs(heightAt(e.x, e.z) - P.y) < 0.6 && Math.hypot(P.x - e.x, P.z - e.z) < e.rad + 0.22) {
+      const r = hurt(e.x, e.z, e.dmgNow || e.dmg);
+      if (r === 'block') {
+        const dx = e.x - P.x, dz = e.z - P.z, l = Math.hypot(dx, dz) || 1;
+        if (d.kb !== 0) { e.kx = dx / l * 6; e.kz = dz / l * 6; }
+        if (d.blocked) d.blocked(e);
+      }
+      if (r !== 'none' && d.touched) d.touched(e);
+    }
+  }
+}
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; let gone = false;
+    if (mode === 'play') {
+      s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
+      if (s.life <= 0 || hitsSolid(s.x, s.z, 0.1, s.y)) gone = true;
+      else if (!s.friendly) {
+        if (Math.hypot(P.x - s.x, P.z - s.z) < 0.42 && Math.abs(s.y - P.y) < 0.6) {
+          const r = hurt(s.x - s.vx * 0.3, s.z - s.vz * 0.3, 1);
+          if (r === 'block') { const o = s.owner, dx = o.x - s.x, dz = o.z - s.z, l = Math.hypot(dx, dz) || 1; s.friendly = true; s.life = 3; s.vx = dx / l * 7; s.vz = dz / l * 7; }
+          else if (r === 'hit') gone = true;
+        }
+      } else for (const e of cur.enemies) if (e.alive && Math.hypot(e.x - s.x, e.z - s.z) < e.rad + 0.18) {
+        if (damage(e, 1, s.x - s.vx, s.z - s.vz, 'bubble') && e.alive && !ENEMY[e.type].noStun) e.stun = 2.4;
+        gone = true; break;
       }
     }
-    if (s.flash > 0) s.flash -= dt;
-    s.mat.emissive.setHex(s.flash > 0 ? 0x999999 : 0x000000);
-    s.g.position.set(s.x, y, s.z); s.g.rotation.y = turn(s.g.rotation.y, s.face, Math.min(1, dt * 10));
-    s.g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-    if (playing && P.y < 0.5 && Math.hypot(P.x - s.x, P.z - s.z) < 0.5) hurt(s.x, s.z);
+    s.m.position.set(s.x, s.y + 0.42 + Math.sin(time * 9 + i) * 0.04, s.z);
+    if (gone) { burst(s.x, s.y + 0.42, s.z, 0x9fe6ff, 5, 1.4, 1.6); s.m.parent.remove(s.m); shots.splice(i, 1); }
   }
+}
+function updateBoom(dt) {
+  if (!boom.on) return;
+  if (mode === 'play') {
+    if (!boom.back) {
+      boom.x += boom.vx * dt; boom.z += boom.vz * dt; boom.dist += 9.5 * dt;
+      if (boom.dist > 4.8) boom.back = true;
+      else if (hitsSolid(boom.x, boom.z, 0.12, boom.y)) { boom.back = true; sfx.clink(); burst(boom.x, boom.y + 0.5, boom.z, 0xffffff, 4, 1.4, 1.6); }
+    } else {
+      const dx = P.x - boom.x, dz = P.z - boom.z, d = Math.hypot(dx, dz);
+      if (d < 0.45) { boom.on = false; boom.m.visible = false; return; }
+      boom.x += dx / d * 11 * dt; boom.z += dz / d * 11 * dt; boom.y += (P.y - boom.y) * Math.min(1, dt * 8);
+    }
+    for (const e of cur.enemies) if (e.alive && !boom.hit.has(e) && Math.hypot(e.x - boom.x, e.z - boom.z) < e.rad + 0.25) {
+      boom.hit.add(e); boom.back = true;
+      if (damage(e, 1, P.x, P.z, 'boom') && e.alive && !ENEMY[e.type].noStun) e.stun = 1.6;
+    }
+    for (const t of cur.targets) if (Math.hypot(t.x - boom.x, t.z - boom.z) < t.r) t.hit();
+    for (const d of drops) if (Math.hypot(d.x - boom.x, d.z - boom.z) < 0.55) d.grab = true;
+  }
+  boom.m.position.set(boom.x, boom.y + 0.5, boom.z); boom.m.rotation.y += dt * 26;
 }
 function updateWorld(dt) {
   // 掉落物
@@ -1403,11 +1931,11 @@ function updateWorld(dt) {
     const d = drops[i]; d.age += dt;
     const gy = heightAt(d.x, d.z) + 0.26;
     const dx = P.x - d.x, dz = P.z - d.z, dist = Math.hypot(dx, dz);
-    if (d.age > 0.35 && dist < 1.3 && mode !== 'dead') { d.x += dx / (dist || 1) * 6 * dt; d.z += dz / (dist || 1) * 6 * dt; }
+    if ((d.grab || (d.age > 0.35 && dist < 1.3)) && mode !== 'dead') { const v = d.grab ? 12 : 6; d.x += dx / (dist || 1) * v * dt; d.z += dz / (dist || 1) * v * dt; }
     else if (d.vy !== 0) { d.x += d.vx * dt; d.z += d.vz * dt; }
     if (d.vy !== 0 || d.y > gy) { d.vy -= 16 * dt; d.y += d.vy * dt; if (d.y <= gy) { d.y = gy; d.vy = 0; } }
     d.m.position.set(d.x, d.y + Math.sin(time * 4 + i) * 0.03, d.z); d.m.rotation.y = time * 3 + i;
-    if (d.age > 0.35 && dist < 0.45) {
+    if ((d.grab || d.age > 0.35) && dist < 0.45) {
       if (d.type === 'coin') { addCoins(1); sfx.coin(); } else { state.hp = Math.min(state.maxHp, state.hp + 2); setHearts(); sfx.heart(); }
       d.m.parent.remove(d.m); drops.splice(i, 1);
     } else if (d.age > 25) { d.m.parent.remove(d.m); drops.splice(i, 1); }
@@ -1446,6 +1974,7 @@ function updateCamera(dt) {
   camT.x += (tx - camT.x) * k; camT.y += (ty - camT.y) * k; camT.z += (tz - camT.z) * k;
   camera.position.set(camT.x, camT.y + 0.4 + D * 0.731, camT.z + D * 0.682);
   camera.lookAt(camT.x, camT.y + 0.4, camT.z);
+  if (shake > 0) { shake = Math.max(0, shake - dt); camera.position.x += Math.sin(time * 70) * shake * 0.3; camera.position.y += Math.cos(time * 83) * shake * 0.3; }
   // 阴影跟着镜头走，并按阴影贴图的像素对齐，避免移动时阴影边缘闪动
   const texel = SHADOW_R * 2 / 2048;
   shC.set(camT.x, 0, camT.z - 1.5);
@@ -1462,7 +1991,7 @@ addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
-  updatePlayer(dt); updateNpcs(dt); updateSlimes(dt); updateWorld(dt); updateCamera(dt);
+  updatePlayer(dt); updateNpcs(dt); updateEnemies(dt); updateShots(dt); updateBoom(dt); updateWorld(dt); updateCamera(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -1474,18 +2003,19 @@ function boot(saved) {
     Object.assign(state, saved);
     state.cut = (state.cut || []).map(k => typeof k === 'number' ? 'world:' + OLD_BUSH[k] : k);
     state.pots = state.pots || {}; state.maxHp = state.maxHp || 6;
+    state.items = Object.assign({ shield: false, boomerang: false }, saved.items);
+    if (saved.chestC && !saved.items) state.items.boomerang = true;      // 旧版这只箱子里是心之贝，补发回旋贝
     for (const id in maps) for (const b of maps[id].bushes) if (state.cut.includes(b.key)) killBush(b, true);
     enterMap(maps[state.map] ? state.map : 'world', state.x, state.z, 0); warpArmed = true;
-    if (state.sword) $('slot').classList.add('has');
-    document.body.classList.remove('title'); mode = 'play'; areaName = areaOf();
+    document.body.classList.remove('title'); mode = 'play'; areaName = areaOf(); if (cur.onEnter) cur.onEnter();
   }
-  $('coinN').textContent = state.coins; buildHearts(); resize(); updateCamera(1);
+  $('coinN').textContent = state.coins; buildHearts(); updateSlots(); resize(); updateCamera(1);
   requestAnimationFrame(frame);
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => JSON.parse(JSON.stringify(state)));
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
-window.__game = { P, state, heightAt, mode: () => mode, map: () => cur.id, enterMap };
+window.__game = { P, state, heightAt, mode: () => mode, map: () => cur.id, cur: () => cur, king: () => king, boom, enterMap, give, addCoins };
 })();
 </script>
 </body>
